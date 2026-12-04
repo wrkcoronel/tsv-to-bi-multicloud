@@ -18,7 +18,7 @@ select
     produto_nome,
     quantidade,
     valor_unitario,
-    cast(quantidade * valor_unitario as decimal(18, 2)) as valor_total,
+    cast(quantidade * valor_unitario as {{ tipo_decimal() }}) as valor_total,
     status_pedido
 from numerado
 where ordem = 1

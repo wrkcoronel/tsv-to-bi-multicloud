@@ -7,3 +7,6 @@ sql_file_exts = .sql
 
 [sqlfluff:templater:jinja]
 library_path = tools/sqlfluff_libs
+
+[sqlfluff:templater:jinja:macros]
+tipo_decimal = {% macro tipo_decimal() %}decimal(18, 2){% endmacro %}
