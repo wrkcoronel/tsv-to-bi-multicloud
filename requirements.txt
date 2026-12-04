@@ -8,3 +8,5 @@ dbt-core==1.12.8
 sqlfluff==4.6.0
 pyyaml==6.0.4
 dbt-bigquery==1.12.5
+dbt-athena==1.11.3
+dbt-sqlserver[mssql,azure]==1.12.3
