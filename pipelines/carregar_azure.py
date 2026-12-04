@@ -63,7 +63,10 @@ def publicar(cursor, existe, substituir):
         passos = f"drop table if exists {TABELA}; exec sp_rename '{CARGA}', 'vendas_raw';"
     else:
         passos = f"insert into {TABELA} ({nomes}) select {nomes} from {CARGA}; drop table {CARGA};"
-    cursor.execute(f"set xact_abort on; begin transaction; {passos} commit;")
+    horario = (
+        f"declare @agora datetime2(6) = sysutcdatetime(); update {CARGA} set carregado_em = @agora;"
+    )
+    cursor.execute(f"set xact_abort on; begin transaction; {horario} {passos} commit;")
 
 
 def main():
