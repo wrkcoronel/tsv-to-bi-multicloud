@@ -2,7 +2,7 @@ with numerado as (
 
     select
         *,
-        row_number() over (partition by id_venda order by data_pedido) as ordem
+        row_number() over (partition by id_venda order by enviado_em desc) as ordem
     from {{ ref('stg_vendas') }}
 
 )
@@ -19,6 +19,7 @@ select
     quantidade,
     valor_unitario,
     cast(quantidade * valor_unitario as {{ tipo_decimal() }}) as valor_total,
-    status_pedido
+    status_pedido,
+    enviado_em
 from numerado
 where ordem = 1

@@ -30,7 +30,7 @@ relativos ao diretório atual.
 
 ## Gerador
 
-`data/gerar_vendas_raw.py` grava `data/vendas_raw.tsv` (cerca de 37 MB, fora do git).
+`data/gerar_vendas_raw.py` grava `data/vendas_raw.tsv` (cerca de 41 MB, fora do git).
 
 - **Reprodutível:** seed 42 em NumPy e Faker (`pt_BR`), e período fixo de 01/12/2024 a
   30/11/2025.
@@ -47,6 +47,34 @@ A sujeira é aplicada nesta ordem:
 
 Como a cópia vem por último, as duplicatas são idênticas às originais, inclusive na sujeira.
 
+## Dados que mudam
+
+`data/gerar_novidades.py` lê a carga inicial e grava `data/vendas_novidades.tsv`, simulando um
+segundo envio (seed 7):
+
+- 1.000 vendas que estavam `Pendente` voltam como `Concluído`;
+- 2.000 vendas novas.
+
+Cada linha traz `enviado_em` (01/12/2025 na carga inicial e 02/12/2025 nas novidades). O
+`fct_vendas` mantém, para cada `id_venda`, a linha com o `enviado_em` mais recente.
+
+```powershell
+python data\gerar_novidades.py
+cd dbt_project
+dbt build --vars "{raw_path: '../data/vendas_*.tsv'}" --exclude tag:baseline
+```
+
+Os testes com a tag `baseline` conferem números fixos da carga inicial, por isso ficam de fora.
+
+| Após as novidades | Antes | Depois |
+|---|---|---|
+| Linhas em `fct_vendas` | 198.000 | 200.000 |
+| Receita Concluído | 404.080.771,16 | 411.244.944,78 |
+| Receita Pendente | 68.138.591,44 | 65.909.662,44 |
+
+Vendas apagadas na origem não são detectadas. O baseline processa um arquivo por vez e não
+combina versões.
+
 ## Colunas
 
 | Coluna | Tipo final | Observação |
@@ -59,6 +87,7 @@ Como a cópia vem por último, as duplicatas são idênticas às originais, incl
 | `quantidade` | inteiro | 1 a 10 |
 | `valor_unitario` | decimal(18,2) | anulável |
 | `status_pedido` | texto | Concluído, Cancelado, Pendente, Devolvido |
+| `enviado_em` | timestamp | momento do envio, define a versão mais recente |
 | `valor_total` | decimal(18,2) | derivada: `quantidade * valor_unitario` |
 
 ## Baseline em Python
@@ -86,6 +115,7 @@ dbt_project/
     marts/     _marts.yml    fct_vendas.sql
   tests/
     baseline/  contagens_iguais_ao_baseline.sql  receita_igual_ao_baseline.sql
+    versao/    fct_tem_a_versao_mais_recente.sql
   target/      gerado: artefatos e local.duckdb
   logs/        gerado
 ```
@@ -107,16 +137,18 @@ dbt build --vars "{raw_path: '../data/outro.tsv'}"
 Diferenças em relação ao baseline:
 
 - Um valor que não converte interrompe o `dbt build`, em vez de ser descartado e contado.
-- A deduplicação ordena por `data_pedido`. O resultado é o mesmo porque as cópias são idênticas.
+- A deduplicação mantém o `enviado_em` mais recente; o baseline, a primeira ocorrência. Na
+  carga inicial o resultado é o mesmo, porque as cópias são idênticas.
 - O `trim` do DuckDB remove espaços; o `strip` do Python remove qualquer espaço em branco.
 
 ## Testes
 
-São 8 testes sobre `fct_vendas` e a source:
+São 10 testes:
 
 - `unique` e `not_null` em `id_venda`.
-- `not_null` em `data_pedido`, `quantidade` e `status_pedido`.
+- `not_null` em `data_pedido`, `quantidade`, `status_pedido` e `enviado_em`.
 - `accepted_values` em `status_pedido`.
+- `fct_tem_a_versao_mais_recente`, que vale para qualquer arquivo.
 - `contagens_iguais_ao_baseline` e `receita_igual_ao_baseline`.
 
 Os dois últimos têm os números fixos no SQL:
@@ -137,7 +169,8 @@ Ao mudar o gerador ou usar outro arquivo, atualize os testes e o `ESPERADO` do b
 
 ## Teste de desempenho local
 
-Medição de 03/12/2026 com o arquivo padrão (200.000 linhas, cerca de 37 MB).
+Medição de 03/12/2026 com o arquivo padrão da época (200.000 linhas, cerca de 37 MB, ainda
+sem a coluna `enviado_em`).
 
 ### Máquina
 

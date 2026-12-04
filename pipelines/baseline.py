@@ -24,6 +24,7 @@ COLUNAS = [
     "quantidade",
     "valor_unitario",
     "status_pedido",
+    "enviado_em",
 ]
 NULOS = {"", "NULL"}
 STATUS_VALIDOS = {"Concluído", "Cancelado", "Pendente", "Devolvido"}
@@ -45,6 +46,7 @@ def transformar(row, stats):
     try:
         r["data_pedido"] = datetime.strptime(r["data_pedido"], "%Y-%m-%d %H:%M:%S")
         r["quantidade"] = int(r["quantidade"])
+        r["enviado_em"] = datetime.fromisoformat(r["enviado_em"])
         vu = r["valor_unitario"]
         if vu in NULOS:
             r["valor_unitario"] = None

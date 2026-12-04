@@ -19,6 +19,7 @@ N_PRODUTOS = 500
 START_DATE = date(2024, 12, 1)
 END_DATE = date(2025, 11, 30)
 BLACK_FRIDAY = date(2025, 11, 28)
+ENVIADO_EM = "2025-12-01 00:00:00"
 OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendas_raw.tsv")
 
 UFS = {
@@ -155,6 +156,7 @@ COLUNAS = [
     "quantidade",
     "valor_unitario",
     "status_pedido",
+    "enviado_em",
 ]
 TEXT_COLS = [2, 3, 4, 5, 6, 7, 10]
 
@@ -245,6 +247,7 @@ def main():
             qtd[i],
             valor_s[i],
             status[i],
+            ENVIADO_EM,
         ]
         for i, (c, p) in enumerate(zip(ci_l, pi_l))
     ]
