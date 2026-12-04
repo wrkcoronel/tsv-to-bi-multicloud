@@ -61,7 +61,8 @@ Esse atributo não existe no `azurerm`, por isso o banco é criado pelo `azapi`.
 
 ## Medições
 
-Medição de 04/12/2026, a partir da máquina do [teste local](../../README.md#máquina), contra
+Medição de 04/12/2026, a partir da máquina do
+[teste local](../../docs/desempenho-local.md#máquina), contra
 `brazilsouth`, com 2 vCores serverless na oferta gratuita.
 
 | Medida | 39 MiB | 671 MiB |
