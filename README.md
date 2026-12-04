@@ -1,8 +1,30 @@
+<div align="center">
+
 # tsv-to-bi-multicloud
 
-Um arquivo TSV, dados que mudam e nenhum servidor próprio: qual cloud resolve? O mesmo pipeline
-foi implementado e medido no [GCP](terraform/gcp/README.md), na [AWS](terraform/aws/README.md) e na
-[Azure](terraform/azure/README.md), com Terraform e dbt.
+**O mesmo pipeline de TSV até o BI, implementado e medido no GCP, na AWS e na Azure.**
+
+Um arquivo TSV, dados que mudam e nenhum servidor próprio: qual cloud resolve, e quanto custa trocar de uma para outra?
+
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![dbt](https://img.shields.io/badge/dbt-FF694B?style=flat-square&logo=dbt&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-844FBA?style=flat-square&logo=terraform&logoColor=white)
+![Google Cloud](https://img.shields.io/badge/Google_Cloud-4285F4?style=flat-square&logo=googlecloud&logoColor=white)
+![AWS](https://img.shields.io/badge/AWS-232F3E?style=flat-square&logo=amazonwebservices&logoColor=white)
+![Azure](https://img.shields.io/badge/Azure-0078D4?style=flat-square&logo=microsoftazure&logoColor=white)
+
+[Conclusão](#conclusão) · [Como ficou em cada cloud](#como-ficou-em-cada-cloud) · [Ambiente local](#ambiente-local) · [Execução](#execução)
+
+**Projeto pessoal · Engenharia de dados**
+
+</div>
+
+---
+
+## O que é o projeto
+
+O mesmo pipeline foi implementado no [GCP](terraform/gcp/README.md), na [AWS](terraform/aws/README.md)
+e na [Azure](terraform/azure/README.md), com Terraform e dbt.
 
 Em cada cloud foi usado o caminho mais simples, com custo zero ou quase zero, que recebe o arquivo
 e roda o dbt. O objetivo é medir quanto o pipeline muda e o que custa trocar de cloud, não comparar
