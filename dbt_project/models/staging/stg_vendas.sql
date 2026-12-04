@@ -11,7 +11,8 @@ with limpo as (
         nullif(nullif(trim(produto_nome), ''), 'NULL') as produto_nome,
         nullif(nullif(trim(quantidade), ''), 'NULL') as quantidade,
         nullif(nullif(trim(valor_unitario), ''), 'NULL') as valor_unitario,
-        nullif(nullif(trim(status_pedido), ''), 'NULL') as status_pedido
+        nullif(nullif(trim(status_pedido), ''), 'NULL') as status_pedido,
+        nullif(nullif(trim(enviado_em), ''), 'NULL') as enviado_em
     from {{ source('raw', 'vendas_raw') }}
 
 )
@@ -27,5 +28,6 @@ select
     produto_nome,
     cast(quantidade as {{ dbt.type_int() }}) as quantidade,
     cast(valor_unitario as {{ tipo_decimal() }}) as valor_unitario,
-    status_pedido
+    status_pedido,
+    cast(enviado_em as {{ dbt.type_timestamp() }}) as enviado_em
 from limpo

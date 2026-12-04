@@ -10,6 +10,11 @@ clean-targets: [target, logs]
 flags:
   send_anonymous_usage_stats: false
 
+data_tests:
+  vendas:
+    baseline:
+      +tags: [baseline]
+
 models:
   vendas:
     staging:
