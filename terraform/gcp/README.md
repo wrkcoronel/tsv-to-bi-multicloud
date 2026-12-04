@@ -1,10 +1,11 @@
 # GCP
 
-O Terraform desta pasta envia o TSV ao Cloud Storage e carrega a tabela
-`raw.vendas_raw` no BigQuery. O dbt cria `stg_vendas` e `fct_vendas` no dataset `vendas`.
+O Terraform desta pasta cria a estrutura no BigQuery. Os arquivos vão direto do computador para a
+tabela `raw.vendas_raw` com `bq load`, e o dbt cria `stg_vendas` e `fct_vendas` no dataset
+`vendas`.
 
 ```text
-vendas_raw.tsv -> Cloud Storage -> load job -> raw.vendas_raw -> dbt -> vendas.fct_vendas
+TSV -> bq load -> raw.vendas_raw -> dbt -> vendas.fct_vendas
 ```
 
 ## Pré-requisitos (fora do Terraform)
@@ -16,7 +17,7 @@ O Terraform não cria projeto, organização, faturamento nem alerta. Cada pesso
 - Faturamento ativo no projeto. **Crie um alerta de orçamento antes de aplicar**; o alerta avisa,
   mas não bloqueia gastos.
 - O arquivo `data/vendas_raw.tsv` já gerado.
-- Dois logins: o da CLI e o das credenciais que o Terraform usa.
+- Dois logins: o do `gcloud` e `bq`, e o usado pelo Terraform e pelo dbt.
 
 ```powershell
 gcloud auth login
@@ -37,43 +38,36 @@ terraform -chdir=terraform/gcp apply -var project_id=SEU_PROJETO
 |---|---|
 | `project_id` | sem padrão |
 | `region` | `southamerica-east1` |
-| `tsv_path` | `../../data/vendas_raw.tsv` |
 
 ## Recursos
 
 | Recurso | O que cria |
 |---|---|
-| `google_project_service` | ativa as APIs do BigQuery e do Storage |
-| `google_storage_bucket` | `<project_id>-vendas-entrada`, sem acesso público |
-| `google_storage_bucket_object` | `vendas/vendas_raw.tsv` |
+| `google_project_service` | ativa a API do BigQuery |
 | `google_bigquery_dataset` | `raw` e `vendas` |
-| `google_bigquery_table` | `raw.vendas_raw`, 11 colunas `STRING` |
-| `random_id` | sufixo do nome do job |
-| `google_bigquery_job` | carga do bucket para a tabela, com `WRITE_TRUNCATE` |
+| `google_bigquery_table` | `raw.vendas_raw`, 12 colunas `STRING` |
 
-- **Nova carga:** acontece quando o conteúdo do TSV muda ou a tabela é recriada. O sufixo
-  aleatório existe porque o BigQuery não aceita repetir o nome de um job.
-- **Campos vazios:** a carga os grava como `NULL`. O texto `NULL`, os espaços e as duplicatas
-  chegam como estão no arquivo.
-- **Estado:** `terraform.tfstate` é local e fica fora do git.
+O Terraform cuida só da estrutura: um `apply` não carrega nem apaga dados. O `terraform.tfstate`
+é local e fica fora do git.
 
-## Verificação
+## Carga inicial
 
-No primeiro `apply` foram criados 9 recursos, e um `plan` em seguida não indicou mudanças.
-Contagens iguais no BigQuery e no arquivo, antes da deduplicação:
+Na raiz do projeto. `--replace` **substitui todo o conteúdo** da tabela:
 
-| Contagem | Valor |
-|---|---|
-| Linhas | 200.000 |
-| `id_venda` distintos | 198.000 |
-| Linhas com espaços extras | 1.992 |
-| `valor_unitario` com o texto `NULL` | 2.001 |
-| `valor_unitario` vazio no arquivo, nulo na tabela | 1.991 |
-| `status_pedido` Concluído | 143.855 |
+```powershell
+bq --project_id=SEU_PROJETO --location=southamerica-east1 load --replace `
+  --source_format=CSV --field_delimiter=tab --skip_leading_rows=1 `
+  raw.vendas_raw data\vendas_raw.tsv
+```
+
+- A carga grava campos vazios como `NULL`. O texto `NULL`, os espaços e as duplicatas chegam como
+  estão no arquivo.
+- Carga de 41 MB medida em 22,2 s (1 execução). Linhas, `id_venda` distintos, aspas, textos `NULL`
+  e status Concluído conferem com o arquivo.
 
 ## dbt no BigQuery
 
-Depois do `apply`, com a `venv` ativada:
+Depois da carga inicial, com a `venv` ativada:
 
 ```powershell
 $env:GCP_PROJECT_ID='SEU_PROJETO'
@@ -86,7 +80,9 @@ dbt build --target gcp
   fixa em `profiles.yml`. O target padrão continua sendo `local`.
 - A única diferença de SQL é a macro `tipo_decimal`: `decimal(18, 2)` no DuckDB e `numeric` no
   BigQuery, que não aceita precisão dentro do `cast`.
-- Resultado: `PASS=10`, com contagens e receitas iguais às do baseline.
+- Resultado com a carga inicial: `PASS=12`, com contagens e receitas iguais às do baseline.
+
+Medido antes da coluna `enviado_em`:
 
 | Medida (3 execuções, mediana) | Valor |
 |---|---|
@@ -96,11 +92,45 @@ dbt build --target gcp
 
 Medido da máquina descrita no [teste local](../../README.md#máquina), contra `southamerica-east1`.
 
+## Envio das novidades
+
+Acrescenta linhas à tabela, com `--noreplace`:
+
+```powershell
+python data\gerar_novidades.py
+bq --project_id=SEU_PROJETO --location=southamerica-east1 load --noreplace `
+  --source_format=CSV --field_delimiter=tab --skip_leading_rows=1 `
+  raw.vendas_raw data\vendas_novidades.tsv
+```
+
+Depois, em `dbt_project/`:
+
+```powershell
+dbt build --target gcp --exclude tag:baseline
+```
+
+| Conferência | Valor |
+|---|---|
+| Linhas em `raw.vendas_raw` | 203.000 |
+| Linhas em `vendas.fct_vendas` | 200.000 |
+| Testes | `PASS=10` |
+| Receita por status | igual à do [teste local](../../README.md#dados-que-mudam) |
+| Tempo do `bq load` (621 KB, 1 execução) | 7,3 s |
+
+Enviar o mesmo arquivo de novo duplica linhas na raw, mas não no `fct_vendas`.
+
+## Por que sem Cloud Storage
+
+A primeira versão passava o TSV por um bucket e carregava pela API de jobs. Para este caso, em que
+quem produz o arquivo também dispara o envio, o `bq load` direto bastou. Em troca, não há cópia dos
+arquivos originais na nuvem nem gatilho por chegada de arquivo. A versão com bucket está no
+histórico do git.
+
 ## Remoção
 
 ```powershell
 terraform -chdir=terraform/gcp destroy -var project_id=SEU_PROJETO
 ```
 
-Apaga bucket, datasets e dados, inclusive o que for criado dentro dos datasets. As APIs continuam
-ativas. O ciclo de `destroy` e novo `apply` ainda não foi testado.
+Apaga os datasets e todos os dados, inclusive as tabelas do dbt. A API continua ativa. O ciclo de
+`destroy` e novo `apply` ainda não foi testado.
