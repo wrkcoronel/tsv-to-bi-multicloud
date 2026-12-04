@@ -18,10 +18,7 @@ jobs:
           python-version: "3.13"
 
       - name: Dependencias
-        run: |
-          pacotes='faker|numpy|ruff|pylint|sqlfluff|pyyaml|dbt-core|dbt-duckdb'
-          grep -E "^($pacotes)==" requirements.txt > ci-requirements.txt
-          pip install -r ci-requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Lint
         run: python tools/lint.py
@@ -40,6 +37,16 @@ jobs:
           python data/gerar_novidades.py
           cd dbt_project
           dbt build --vars "{raw_path: '../data/vendas_*.tsv'}" --exclude tag:baseline
+
+      - name: Quarentena com as linhas invalidas
+        working-directory: dbt_project
+        run: |
+          python - <<'PY'
+          import duckdb
+          banco = duckdb.connect("target/local.duckdb", read_only=True)
+          total = banco.sql("select count(*) from quarentena_vendas").fetchone()[0]
+          assert total == 5, total
+          PY
 
   terraform:
     runs-on: ubuntu-latest

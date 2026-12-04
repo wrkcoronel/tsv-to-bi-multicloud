@@ -1,0 +1,6 @@
+-r requirements.txt
+pre-commit==4.7.0
+pylint==4.1.5
+ruff==0.17.6
+sqlfluff==4.6.0
+pyyaml==6.0.4
