@@ -249,3 +249,7 @@ Regras: sem comentários nem docstrings, até 300 linhas por arquivo e 100 colun
 - `#!`, `# noqa`, `# type:` e `# pragma` são aceitos em Python.
 - O sqlfluff usa o templater `jinja`. Cada macro `dbt.*` nova precisa de um substituto em
   `tools/sqlfluff_libs/dbt.py`.
+
+## Licença
+
+[MIT](LICENSE).
