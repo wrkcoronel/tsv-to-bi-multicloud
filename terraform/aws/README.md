@@ -61,4 +61,19 @@ arquivos de lá antes de enviar os novos.
 - `PASS=12` na carga inicial e `PASS=10` após as novidades, com os mesmos totais do local.
 - Nenhuma mudança nos models foi necessária.
 
-Ainda não foram medidos o arquivo grande, os tempos repetidos nem o ciclo de `destroy` e `apply`.
+## Medições
+
+Medição de 04/12/2026, a partir da máquina do [teste local](../../README.md#máquina), contra
+`us-east-2`. Medianas de 3 execuções.
+
+| Medida | 39 MiB | 671 MiB |
+|---|---|---|
+| Envio ao S3 (`aws s3 cp`) | 4,7 s | 22,4 s |
+| `dbt build`, processo | 32,4 s | 38,7 s |
+| `dbt build`, models e testes | 28,1 s | 34,0 s |
+| Dados lidos por `dbt build` | 168 MiB | 1.483 MiB |
+
+- Não há etapa de carga: o arquivo é lido quando o dbt consulta.
+- No arquivo grande, os totais por status são iguais aos das outras implementações.
+- `destroy` em 12,3 s e `apply` em 15,5 s (1 execução); depois, os testes voltaram a passar. O
+  banco `default` do Glue é criado pela AWS e permanece.

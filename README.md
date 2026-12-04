@@ -179,6 +179,29 @@ Os dois últimos têm os números fixos no SQL:
 
 Ao mudar o gerador ou usar outro arquivo, atualize os testes e o `ESPERADO` do baseline.
 
+## Comparação entre as clouds
+
+| Medida | GCP | AWS | Azure |
+|---|---|---|---|
+| Serviço | BigQuery | S3 e Athena | Azure SQL, 2 vCores |
+| Região | `southamerica-east1` | `us-east-2` | `brazilsouth` |
+| Envio e carga, 39 MiB | 11,2 s | 4,7 s (só envio) | 15,4 s |
+| Envio e carga, 671 MiB | 39,5 s | 22,4 s (só envio) | 186,1 s |
+| `dbt build`, 39 MiB | 16,4 s | 32,4 s | 36,1 s |
+| `dbt build`, 671 MiB | 16,7 s | 38,7 s | 274,5 s |
+| Dados cobrados ou lidos, 671 MiB | 1.447 MiB | 1.483 MiB | cobrança por computação |
+| `destroy` / `apply` | 2,7 s / 9,3 s | 12,3 s / 15,5 s | 52,0 s / 199,1 s |
+| Entrada do arquivo | `bq load` | cópia para o S3 | script próprio |
+| Mudanças nos models | 1 macro | nenhuma | nenhuma |
+
+As três chegam aos mesmos totais. Ao comparar os tempos, considere:
+
+- A AWS está em Ohio, a única região permitida na conta usada; o envio não é comparável.
+- Na AWS não há carga: a leitura do arquivo acontece dentro do `dbt build`.
+- A Azure foi medida em um banco de uso geral, pequeno e gratuito. O resultado vale para essa
+  configuração.
+- Cada medição foi feita em uma noite, de uma única máquina. Detalhes nos READMEs de cada cloud.
+
 ## Teste de desempenho local
 
 Medição de 03/12/2026 com o arquivo padrão da época (200.000 linhas, cerca de 37 MB, ainda
