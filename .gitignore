@@ -1,4 +1,4 @@
-data/*.tsv
+data/**/*.tsv
 .env
 .env/
 env/
