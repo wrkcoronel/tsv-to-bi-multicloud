@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import argparse
 import csv
 import os
 import time
@@ -7,6 +8,7 @@ import uuid
 from datetime import date
 
 import numpy as np
+from catalogo import CATEGORIAS, MARCAS, UFS
 from faker import Faker
 
 SEED = 42
@@ -20,128 +22,8 @@ START_DATE = date(2024, 12, 1)
 END_DATE = date(2025, 11, 30)
 BLACK_FRIDAY = date(2025, 11, 28)
 ENVIADO_EM = "2025-12-01 00:00:00"
-OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendas_raw.tsv")
+PASTA = os.path.dirname(os.path.abspath(__file__))
 
-UFS = {
-    "SP": (46.0, ["São Paulo", "Campinas", "Santos", "Ribeirão Preto", "Sorocaba"]),
-    "MG": (21.4, ["Belo Horizonte", "Uberlândia", "Contagem", "Juiz de Fora"]),
-    "RJ": (17.2, ["Rio de Janeiro", "Niterói", "Duque de Caxias", "Petrópolis"]),
-    "BA": (14.1, ["Salvador", "Feira de Santana", "Vitória da Conquista"]),
-    "PR": (11.4, ["Curitiba", "Londrina", "Maringá", "Ponta Grossa"]),
-    "RS": (10.9, ["Porto Alegre", "Caxias do Sul", "Pelotas", "Santa Maria"]),
-    "PE": (9.6, ["Recife", "Olinda", "Caruaru", "Jaboatão dos Guararapes"]),
-    "CE": (9.2, ["Fortaleza", "Juazeiro do Norte", "Sobral"]),
-    "PA": (8.1, ["Belém", "Ananindeua", "Santarém"]),
-    "SC": (7.6, ["Florianópolis", "Joinville", "Blumenau", "Chapecó"]),
-    "GO": (7.1, ["Goiânia", "Anápolis", "Aparecida de Goiânia"]),
-    "MA": (7.0, ["São Luís", "Imperatriz", "Caxias"]),
-    "PB": (4.0, ["João Pessoa", "Campina Grande"]),
-    "ES": (4.0, ["Vitória", "Vila Velha", "Serra"]),
-    "AM": (4.0, ["Manaus", "Parintins"]),
-    "MT": (3.6, ["Cuiabá", "Rondonópolis", "Várzea Grande"]),
-    "RN": (3.3, ["Natal", "Mossoró"]),
-    "AL": (3.1, ["Maceió", "Arapiraca"]),
-    "PI": (3.3, ["Teresina", "Parnaíba"]),
-    "MS": (2.8, ["Campo Grande", "Dourados"]),
-    "DF": (2.8, ["Brasília", "Taguatinga"]),
-    "SE": (2.2, ["Aracaju", "Nossa Senhora do Socorro"]),
-    "RO": (1.6, ["Porto Velho", "Ji-Paraná"]),
-    "TO": (1.6, ["Palmas", "Araguaína"]),
-    "AC": (0.8, ["Rio Branco", "Cruzeiro do Sul"]),
-    "AP": (0.8, ["Macapá", "Santana"]),
-    "RR": (0.6, ["Boa Vista", "Rorainópolis"]),
-}
-
-CATEGORIAS = {
-    "Móveis, Casa & Decoração": (
-        [
-            "Sofá Retrátil 3 Lugares",
-            "Mesa de Jantar 1,80m",
-            "Estante Industrial",
-            "Cadeira Estofada",
-            "Luminária de Piso",
-        ],
-        80,
-        3500,
-    ),
-    "Eletrônicos, Áudio & Vídeo": (
-        [
-            'Monitor 27" Gamer',
-            'Smart TV 55" 4K',
-            "Fone Bluetooth",
-            "Caixa de Som Portátil",
-            'Tablet 10"',
-        ],
-        120,
-        6000,
-    ),
-    "Informática & Acessórios": (
-        ["Teclado Mecânico", "Mouse Sem Fio", 'Notebook 15,6" i5', "SSD 1TB", "Webcam Full HD"],
-        40,
-        7000,
-    ),
-    "Moda, Calçados & Acessórios": (
-        ["Tênis Esportivo", "Camiseta Básica", "Jaqueta Jeans", "Bolsa de Couro", "Relógio Casual"],
-        30,
-        900,
-    ),
-    "Beleza & Saúde": (
-        [
-            "Perfume 100ml",
-            "Kit Skincare",
-            "Secador de Cabelo",
-            "Barbeador Elétrico",
-            "Protetor Solar FPS 50",
-        ],
-        15,
-        600,
-    ),
-    "Esporte, Lazer & Aventura": (
-        [
-            "Bicicleta Aro 29",
-            "Bola de Futebol",
-            "Barraca 4 Pessoas",
-            "Halteres 10kg",
-            "Esteira Elétrica",
-        ],
-        25,
-        4000,
-    ),
-    "Livros, Papelaria & Games": (
-        [
-            'Livro "Dom Casmurro"',
-            "Console de Videogame",
-            "Caderno Universitário",
-            "Jogo de Tabuleiro",
-            "Kit Canetas",
-        ],
-        10,
-        3500,
-    ),
-    "Eletrodomésticos": (
-        [
-            "Geladeira Frost Free",
-            "Fogão 5 Bocas",
-            "Air Fryer 5L",
-            "Aspirador Robô",
-            "Micro-ondas 30L",
-        ],
-        150,
-        5500,
-    ),
-}
-MARCAS = [
-    "Aurora",
-    "Brasil Tech",
-    "Nova",
-    "Prime",
-    "Ibirapuera",
-    "Tupi",
-    "Solaris",
-    "Vértice",
-    "Cerrado",
-    "Atlântica",
-]
 STATUS = ["Concluído", "Cancelado", "Pendente", "Devolvido"]
 STATUS_P = [0.72, 0.08, 0.12, 0.08]
 COLUNAS = [
@@ -196,23 +78,20 @@ def gerar_datas(rng, n):
     return np.char.replace(ts.astype(str), "T", " ").tolist()
 
 
-def main():
-    t0 = time.perf_counter()
-    Faker.seed(SEED)
-    fake = Faker("pt_BR")
-    rng = np.random.default_rng(SEED)
-    np.random.seed(SEED)
-
-    n_dup = int(N_TOTAL * DUP_PCT)
-    n = N_TOTAL - n_dup
-
+def montar_base(fake, rng):
     clientes, produtos = build_pools(fake, rng)
-
     ufs = list(UFS)
     p_uf = np.array([UFS[u][0] for u in ufs])
     p_uf /= p_uf.sum()
     cli_uf = rng.choice(len(ufs), size=N_CLIENTES, p=p_uf)
     cli_cidade = [UFS[ufs[i]][1][rng.integers(len(UFS[ufs[i]][1]))] for i in cli_uf]
+    return clientes, produtos, ufs, cli_uf, cli_cidade
+
+
+def gerar_bloco(rng, base):
+    clientes, produtos, ufs, cli_uf, cli_cidade = base
+    n_dup = int(N_TOTAL * DUP_PCT)
+    n = N_TOTAL - n_dup
 
     ci = rng.integers(0, N_CLIENTES, size=n)
     pi = rng.integers(0, N_PRODUTOS, size=n)
@@ -266,17 +145,40 @@ def main():
         axis=0,
     ).tolist()
     assert len(rows_final) == N_TOTAL
+    return rows_final
 
-    with open(OUTPUT, "w", encoding="utf-8", newline="") as f:
+
+def ler_argumentos():
+    ap = argparse.ArgumentParser(description="Gera o TSV de vendas sinteticas.")
+    ap.add_argument("--escala", type=int, default=1, help="blocos de 200 mil linhas")
+    args = ap.parse_args()
+    pasta = PASTA if args.escala == 1 else os.path.join(PASTA, "escala")
+    os.makedirs(pasta, exist_ok=True)
+    return args.escala, os.path.join(pasta, "vendas_raw.tsv")
+
+
+def main():
+    escala, saida = ler_argumentos()
+    t0 = time.perf_counter()
+    Faker.seed(SEED)
+    fake = Faker("pt_BR")
+    rng = np.random.default_rng(SEED)
+    np.random.seed(SEED)
+    base = montar_base(fake, rng)
+
+    with open(saida, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, delimiter="\t", quoting=csv.QUOTE_MINIMAL, lineterminator="\n")
         w.writerow(COLUNAS)
-        w.writerows(rows_final)
+        for bloco in range(escala):
+            if bloco:
+                rng = np.random.default_rng(SEED + bloco)
+            w.writerows(gerar_bloco(rng, base))
 
     elapsed = time.perf_counter() - t0
-    size_mb = os.path.getsize(OUTPUT) / (1024 * 1024)
-    print(f"Arquivo: {OUTPUT}")
-    print(f"Linhas: {len(rows_final):,} (unicas: {n:,} | duplicadas: {n_dup:,})")
-    print(f"Tamanho: {size_mb:.2f} MB")
+    size_mb = os.path.getsize(saida) / (1024 * 1024)
+    print(f"Arquivo: {saida}")
+    print(f"Linhas: {N_TOTAL * escala:,}")
+    print(f"Tamanho: {size_mb:.2f} MiB")
     print(f"Tempo total: {elapsed:.2f} s")
 
 
