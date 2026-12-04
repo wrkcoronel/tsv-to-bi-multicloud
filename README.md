@@ -4,6 +4,10 @@ Um arquivo TSV, dados que mudam e nenhum servidor próprio: qual cloud resolve? 
 foi implementado e medido no [GCP](terraform/gcp/README.md), na [AWS](terraform/aws/README.md) e na
 [Azure](terraform/azure/README.md), com Terraform e dbt.
 
+Em cada cloud foi usado o caminho mais simples, com custo zero ou quase zero, que recebe o arquivo
+e roda o dbt. O objetivo é medir quanto o pipeline muda e o que custa trocar de cloud, não comparar
+os motores entre si.
+
 ```text
 TSV -> raw (acumula todos os envios) -> stg_vendas -> fct_vendas (versão mais recente)
 ```
@@ -17,16 +21,20 @@ TSV -> raw (acumula todos os envios) -> stg_vendas -> fct_vendas (versão mais r
 - **Azure:** exigiu um carregador próprio, e o banco pequeno e gratuito ficou lento no volume maior.
   Isso não vale para outros serviços ou tamanhos da Azure.
 - **Lock-in:** o SQL quase não mudou. O que prende é a infraestrutura e a forma de carregar.
+- **Categorias diferentes:** o BigQuery é um warehouse, o Athena consulta arquivos no storage e o
+  Azure SQL é um banco transacional. Os tempos refletem essa escolha, feita por custo, e não a
+  cloud em si.
 
 Os dados são sintéticos. Custo em reais, orquestração, autenticação de usuários e painel de BI
 ficaram fora do escopo medido.
 
-## Comparação entre as clouds
+## Como ficou em cada cloud
 
 | Medida | GCP | AWS | Azure |
 |---|---|---|---|
 | Serviço | BigQuery | S3 e Athena | Azure SQL, 2 vCores |
 | Categoria | warehouse colunar | consulta em data lake | banco relacional |
+| Cobrança | dados lidos | dados lidos | computação por vCore |
 | Região | `southamerica-east1` | `us-east-2` | `brazilsouth` |
 | Envio e carga, 39 MiB | 11,2 s | 4,7 s (só envio) | 15,4 s |
 | Envio e carga, 671 MiB | 39,5 s | 22,4 s (só envio) | 186,1 s |
@@ -39,10 +47,15 @@ ficaram fora do escopo medido.
 
 As três chegam aos mesmos totais. Ao comparar os tempos, considere:
 
+- Os tempos medem a opção testada em cada cloud, não os motores.
 - A AWS está em Ohio, a única região permitida na conta usada; o envio não é comparável.
 - Na AWS não há carga: a leitura do arquivo acontece dentro do `dbt build`.
 - A Azure foi medida em um banco de uso geral, pequeno e gratuito. O resultado vale para essa
-  configuração; o equivalente ao BigQuery na Azure seria Fabric ou Synapse, que não foram testados.
+  configuração. O equivalente ao BigQuery e ao Athena seria o Synapse serverless SQL pool, que
+  também cobra pelos dados lidos, ou um warehouse do Fabric, cobrado por capacidade. Nenhum dos
+  dois foi testado.
+- Na Azure, as três execuções do `dbt build` no arquivo grande levaram 390, 265 e 275 s. A
+  primeira mais lenta é compatível com o banco serverless saindo da pausa ou da capacidade mínima.
 - No GCP, o `dbt build` levou quase o mesmo tempo com 39 e 671 MiB: com esse volume, o tempo
   medido é sobretudo latência fixa das consultas, e não capacidade de processamento.
 - Cada medição foi feita em uma noite, de uma única máquina. Detalhes nos READMEs de cada cloud.
