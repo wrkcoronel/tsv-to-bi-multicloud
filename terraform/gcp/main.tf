@@ -1,18 +1,5 @@
 locals {
-  colunas = [
-    "id_venda",
-    "data_pedido",
-    "cliente_nome",
-    "cliente_email",
-    "cidade",
-    "uf",
-    "categoria",
-    "produto_nome",
-    "quantidade",
-    "valor_unitario",
-    "status_pedido",
-    "enviado_em",
-  ]
+  colunas = [for c in jsondecode(file("${path.module}/../../data/colunas.json")) : c.name]
 }
 
 resource "google_project_service" "apis" {
@@ -36,7 +23,18 @@ resource "google_bigquery_table" "vendas_raw" {
   dataset_id          = google_bigquery_dataset.dataset["raw"].dataset_id
   table_id            = "vendas_raw"
   deletion_protection = false
-  schema = jsonencode([
-    for coluna in local.colunas : { name = coluna, type = "STRING", mode = "NULLABLE" }
-  ])
+  schema = jsonencode(concat(
+    [for coluna in local.colunas : { name = coluna, type = "STRING", mode = "NULLABLE" }],
+    [{
+      name                   = "carregado_em"
+      type                   = "TIMESTAMP"
+      mode                   = "NULLABLE"
+      defaultValueExpression = "CURRENT_TIMESTAMP()"
+    }],
+  ))
+
+  time_partitioning {
+    type  = "DAY"
+    field = "carregado_em"
+  }
 }
