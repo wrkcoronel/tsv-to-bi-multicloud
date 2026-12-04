@@ -13,6 +13,7 @@ N_ALTERADAS = 1_000
 N_NOVAS = 2_000
 ENVIADO_EM = "2025-12-02 00:00:00"
 DATA_NOVAS = "2025-12-01 12:00:00"
+INVALIDAS = [("valor_unitario", "abc")] * 3 + [("quantidade", "dois")] * 2
 
 
 def ler_vendas():
@@ -44,14 +45,23 @@ def main():
         }
         for v in rng.sample(com_valor, N_NOVAS)
     ]
+    invalidas = [
+        {
+            **v,
+            "id_venda": str(uuid.UUID(int=rng.getrandbits(128), version=4)),
+            "enviado_em": ENVIADO_EM,
+            coluna: valor,
+        }
+        for v, (coluna, valor) in zip(rng.sample(com_valor, len(INVALIDAS)), INVALIDAS)
+    ]
 
     with open(SAIDA, "w", encoding="utf-8", newline="") as f:
         escritor = csv.DictWriter(f, fieldnames=colunas, delimiter="\t", lineterminator="\n")
         escritor.writeheader()
-        escritor.writerows(alteradas + novas)
+        escritor.writerows(alteradas + novas + invalidas)
 
     print(f"Arquivo: {SAIDA}")
-    print(f"Alteradas: {len(alteradas):,} | novas: {len(novas):,}")
+    print(f"Alteradas: {len(alteradas):,} | novas: {len(novas):,} | invalidas: {len(invalidas)}")
 
 
 if __name__ == "__main__":
