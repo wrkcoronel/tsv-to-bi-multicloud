@@ -13,3 +13,4 @@ dbt_project/.user.yml
 *.tfstate
 *.tfstate.*
 .terraform/
+*.tfvars
