@@ -7,3 +7,4 @@ dbt-duckdb==1.11.1
 dbt-core==1.12.8
 sqlfluff==4.6.0
 pyyaml==6.0.4
+dbt-bigquery==1.12.5

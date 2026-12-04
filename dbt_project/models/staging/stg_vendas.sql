@@ -26,6 +26,6 @@ select
     categoria,
     produto_nome,
     cast(quantidade as {{ dbt.type_int() }}) as quantidade,
-    cast(valor_unitario as decimal(18, 2)) as valor_unitario,
+    cast(valor_unitario as {{ tipo_decimal() }}) as valor_unitario,
     status_pedido
 from limpo

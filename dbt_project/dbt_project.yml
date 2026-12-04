@@ -3,6 +3,7 @@ version: "1.0.0"
 profile: vendas
 
 model-paths: [models]
+macro-paths: [macros]
 test-paths: [tests]
 clean-targets: [target, logs]
 
