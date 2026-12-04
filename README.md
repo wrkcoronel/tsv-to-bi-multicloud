@@ -2,7 +2,8 @@
 
 Pipeline local que transforma um TSV de vendas sintéticas em uma tabela analítica, em duas
 implementações independentes que chegam aos mesmos números: Python puro e dbt sobre DuckDB.
-No [GCP](terraform/gcp/README.md), o mesmo projeto dbt roda no BigQuery.
+O mesmo projeto dbt roda no [GCP](terraform/gcp/README.md) (BigQuery), na
+[AWS](terraform/aws/README.md) (Athena) e na [Azure](terraform/azure/README.md) (Azure SQL).
 
 ```text
 gerar_vendas_raw.py -> vendas_raw.tsv -+-> baseline.py                 (Python, stdlib)
