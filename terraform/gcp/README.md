@@ -90,7 +90,8 @@ Medido antes da coluna `enviado_em`:
 | Execução de models e testes | 10,4 s |
 | Dados cobrados por execução | 143 MiB |
 
-Medido da máquina descrita no [teste local](../../README.md#máquina), contra `southamerica-east1`.
+Medido da máquina descrita no
+[teste local](../../docs/desempenho-local.md#máquina), contra `southamerica-east1`.
 
 ## Envio das novidades
 
@@ -128,7 +129,8 @@ histórico do git.
 
 ## Benchmark: arquivo pequeno e grande
 
-Medição de 03/12/2026, a partir da máquina do [teste local](../../README.md#máquina), contra
+Medição de 03/12/2026, a partir da máquina do
+[teste local](../../docs/desempenho-local.md#máquina), contra
 `southamerica-east1`. O arquivo grande é gerado com `--escala 17`.
 
 | Medida | 200 mil linhas (39 MiB) | 3,4 milhões (671 MiB) |

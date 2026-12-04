@@ -63,7 +63,8 @@ arquivos de lá antes de enviar os novos.
 
 ## Medições
 
-Medição de 04/12/2026, a partir da máquina do [teste local](../../README.md#máquina), contra
+Medição de 04/12/2026, a partir da máquina do
+[teste local](../../docs/desempenho-local.md#máquina), contra
 `us-east-2`. Medianas de 3 execuções.
 
 | Medida | 39 MiB | 671 MiB |
