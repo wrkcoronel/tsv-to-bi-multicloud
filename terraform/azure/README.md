@@ -59,4 +59,20 @@ Esse atributo não existe no `azurerm`, por isso o banco é criado pelo `azapi`.
 - `PASS=12` na carga inicial e `PASS=10` após as novidades, com os mesmos totais do local.
 - Nenhuma mudança nos models foi necessária.
 
-Ainda não foram medidos o arquivo grande, os tempos repetidos nem o ciclo de `destroy` e `apply`.
+## Medições
+
+Medição de 04/12/2026, a partir da máquina do [teste local](../../README.md#máquina), contra
+`brazilsouth`, com 2 vCores serverless na oferta gratuita.
+
+| Medida | 39 MiB | 671 MiB |
+|---|---|---|
+| `carregar_azure.py`, processo | 15,4 s (mediana de 3) | 186,1 s (1 execução) |
+| `dbt build`, processo (mediana de 3) | 36,1 s | 274,5 s |
+| `dbt build`, models e testes (mediana de 3) | 29,7 s | 271,0 s |
+| Bytes enviados pela placa de rede | 80 MiB | 1.360 MiB |
+
+- No arquivo grande, as três execuções do `dbt build` levaram 390, 265 e 275 s.
+- O envio é cerca do dobro do arquivo, compatível com o texto em `nvarchar` (2 bytes por caractere).
+- Após o arquivo grande, o banco ocupava 1.654 MB.
+- Os totais por status são iguais aos das outras implementações.
+- `destroy` em 52,0 s e `apply` em 199,1 s (1 execução); depois, os testes voltaram a passar.
