@@ -1,0 +1,7 @@
+vendas:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: target/local.duckdb
+      threads: 4

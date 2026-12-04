@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: raw
+    tables:
+      - name: vendas_raw
+        config:
+          meta:
+            external_location: >-
+              read_csv('{{ var("raw_path", "../data/vendas_raw.tsv") }}',
+              delim='\t', header=true, quote='"', escape='"', all_varchar=true)

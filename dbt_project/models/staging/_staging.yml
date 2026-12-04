@@ -1,0 +1,5 @@
+version: 2
+
+models:
+  - name: stg_vendas
+    description: Vendas com trim, nulos e tipos aplicados, ainda com duplicatas.
