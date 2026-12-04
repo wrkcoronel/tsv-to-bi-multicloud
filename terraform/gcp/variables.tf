@@ -5,12 +5,6 @@ variable "project_id" {
 
 variable "region" {
   type        = string
-  description = "Regiao do bucket e dos datasets"
+  description = "Regiao dos datasets"
   default     = "southamerica-east1"
-}
-
-variable "tsv_path" {
-  type        = string
-  description = "Caminho do TSV relativo a terraform/gcp"
-  default     = "../../data/vendas_raw.tsv"
 }
