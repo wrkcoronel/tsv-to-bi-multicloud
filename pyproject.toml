@@ -1,0 +1,14 @@
+[tool.ruff]
+line-length = 100
+extend-exclude = [".venv", "venv", "env"]
+
+[tool.ruff.lint]
+extend-select = ["E501", "ERA001"]
+
+[tool.pylint.main]
+disable = "all"
+enable = ["too-many-lines"]
+ignore = [".venv", "venv", "env"]
+
+[tool.pylint.format]
+max-module-lines = 300
