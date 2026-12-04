@@ -1,18 +1,5 @@
 locals {
-  colunas = [
-    "id_venda",
-    "data_pedido",
-    "cliente_nome",
-    "cliente_email",
-    "cidade",
-    "uf",
-    "categoria",
-    "produto_nome",
-    "quantidade",
-    "valor_unitario",
-    "status_pedido",
-    "enviado_em",
-  ]
+  colunas = [for c in jsondecode(file("${path.module}/../../data/colunas.json")) : c.name]
 }
 
 resource "random_id" "sufixo" {

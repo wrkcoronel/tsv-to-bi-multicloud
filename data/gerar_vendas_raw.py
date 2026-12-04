@@ -2,10 +2,12 @@
 
 import argparse
 import csv
+import json
 import os
 import time
 import uuid
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 from catalogo import CATEGORIAS, MARCAS, UFS
@@ -26,20 +28,7 @@ PASTA = os.path.dirname(os.path.abspath(__file__))
 
 STATUS = ["Concluído", "Cancelado", "Pendente", "Devolvido"]
 STATUS_P = [0.72, 0.08, 0.12, 0.08]
-COLUNAS = [
-    "id_venda",
-    "data_pedido",
-    "cliente_nome",
-    "cliente_email",
-    "cidade",
-    "uf",
-    "categoria",
-    "produto_nome",
-    "quantidade",
-    "valor_unitario",
-    "status_pedido",
-    "enviado_em",
-]
+COLUNAS = [c["name"] for c in json.loads(Path(PASTA, "colunas.json").read_text("utf-8"))]
 TEXT_COLS = [2, 3, 4, 5, 6, 7, 10]
 
 
