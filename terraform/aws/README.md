@@ -41,6 +41,11 @@ cd dbt_project
 dbt build --target aws --target-path target/aws --log-path logs/aws --exclude tag:baseline
 ```
 
+`arquivo_origem` e `carregado_em` vêm de `"$path"` e `"$file_modified_time"`, colunas do
+próprio Athena. Como o Athena não as aceita dentro de uma view, `stg_vendas` é tabela nesta
+cloud. O `fct_vendas` é Iceberg, porque o `merge` incremental exige esse formato; uma
+`fct_vendas` criada por versão anterior precisa ser apagada antes do primeiro build.
+
 A tabela raw é **o conteúdo do prefixo** `raw/vendas_raw/`. Para substituir os dados, remova os
 arquivos de lá antes de enviar os novos.
 

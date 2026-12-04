@@ -49,8 +49,16 @@ Esse atributo não existe no `azurerm`, por isso o banco é criado pelo `azapi`.
 ## Particularidades
 
 - O schema `raw` e a tabela são criados pelo carregador, não pelo Terraform.
-- A carga usa o `bulkcopy` do driver `mssql-python`, lendo o TSV com o módulo `csv`.
-- O dbt usa `authentication: ActiveDirectoryDefault`.
+- O cabeçalho do arquivo precisa ser igual a `data/colunas.json`, e a tabela existente, ter as
+  mesmas colunas; senão a carga para sem mexer em nada.
+- A carga vai primeiro para `raw.vendas_raw_carga`, pelo `bulkcopy` do driver `mssql-python`, e só
+  depois, numa transação, substitui ou é acrescentada à tabela raw. Se cair no meio, a raw fica
+  como estava.
+- `arquivo_origem` é o nome do arquivo, e `carregado_em` tem padrão `sysutcdatetime()` no servidor.
+- O texto continua em `nvarchar`. Em teste, uma coluna `varchar` com collation UTF-8 deixou de
+  bater com o literal `'Concluído'`, o que quebraria os testes de status e receita.
+- O dbt usa `authentication: ActiveDirectoryDefault`, e o `fct_vendas` incremental usa
+  `delete+insert`.
 
 ## Verificado
 

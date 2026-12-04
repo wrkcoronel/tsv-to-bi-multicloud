@@ -1,0 +1,14 @@
+[
+  {"name": "id_venda", "type": "STRING"},
+  {"name": "data_pedido", "type": "STRING"},
+  {"name": "cliente_nome", "type": "STRING"},
+  {"name": "cliente_email", "type": "STRING"},
+  {"name": "cidade", "type": "STRING"},
+  {"name": "uf", "type": "STRING"},
+  {"name": "categoria", "type": "STRING"},
+  {"name": "produto_nome", "type": "STRING"},
+  {"name": "quantidade", "type": "STRING"},
+  {"name": "valor_unitario", "type": "STRING"},
+  {"name": "status_pedido", "type": "STRING"},
+  {"name": "enviado_em", "type": "STRING"}
+]

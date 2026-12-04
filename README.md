@@ -58,6 +58,7 @@ As três chegam aos mesmos totais. Ao comparar os tempos, considere:
   primeira mais lenta é compatível com o banco serverless saindo da pausa ou da capacidade mínima.
 - No GCP, o `dbt build` levou quase o mesmo tempo com 39 e 671 MiB: com esse volume, o tempo
   medido é sobretudo latência fixa das consultas, e não capacidade de processamento.
+- As medições são anteriores à quarentena, ao modelo incremental e a `carregado_em`.
 - Cada medição foi feita em uma noite, de uma única máquina. Detalhes nos READMEs de cada cloud.
 - A rede não foi registrada do mesmo modo. No GCP há medição ociosa antes das cargas e o tempo
   da cloud separado do envio; na AWS e na Azure há só os bytes enviados, sem medição ociosa nem
@@ -78,10 +79,16 @@ gerar_vendas_raw.py -> vendas_raw.tsv -+-> baseline.py                 (Python, 
 Testado com Python 3.13. No 3.15, o dbt Core 1.11 não iniciou (`mashumaro UnserializableField`);
 a versão fixada hoje, 1.12.8, não foi testada nele.
 
+| Arquivo | Conteúdo |
+|---|---|
+| `requirements.txt` | gerador, baseline e dbt com DuckDB |
+| `requirements-dev.txt` | o anterior, mais lint e pre-commit |
+| `requirements-clouds.txt` | o primeiro, mais os adaptadores de GCP, AWS e Azure |
+
 ```powershell
 py -3.13 -m venv venv
 .\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 pre-commit install
 python data\gerar_vendas_raw.py
 python pipelines\baseline.py
@@ -118,10 +125,17 @@ Como a cópia vem por último, as duplicatas são idênticas às originais, incl
 segundo envio (seed 7):
 
 - 1.000 vendas que estavam `Pendente` voltam como `Concluído`;
-- 2.000 vendas novas.
+- 2.000 vendas novas;
+- 5 vendas novas com valores que não convertem (`abc` e `dois`).
 
-Cada linha traz `enviado_em` (01/12/2025 na carga inicial e 02/12/2025 nas novidades). O
-`fct_vendas` mantém, para cada `id_venda`, a linha com o `enviado_em` mais recente.
+A versão mais recente é a da carga mais recente: `carregado_em`, registrado por quem recebe o
+arquivo e não pelo relógio de quem envia, com desempate pelo nome do arquivo. `enviado_em`
+continua no resultado só como informação. No DuckDB, `carregado_em` é a data de modificação do
+arquivo, então gere as novidades depois da carga inicial.
+
+O `fct_vendas` é incremental: a cada `dbt build`, processa só as linhas com `carregado_em` maior que
+o último já incluído e substitui as vendas que já existiam. Ao trocar a carga inicial, use
+`--full-refresh`.
 
 ```powershell
 python data\gerar_novidades.py
@@ -130,6 +144,7 @@ dbt build --vars "{raw_path: '../data/vendas_*.tsv'}" --exclude tag:baseline
 ```
 
 Os testes com a tag `baseline` conferem números fixos da carga inicial, por isso ficam de fora.
+As 5 linhas inválidas vão para `quarentena_vendas`.
 
 | Após as novidades | Antes | Depois |
 |---|---|---|
@@ -153,6 +168,10 @@ dbt build --vars "{raw_path: '../data/escala/vendas_raw.tsv'}" --exclude tag:bas
 
 ## Colunas
 
+As 12 colunas do TSV ficam só em `data/colunas.json`, lido pelo gerador, pelo baseline,
+pelo carregador da Azure, pelo Terraform do GCP e da AWS e pelo `bq load`. As duas últimas
+colunas abaixo são acrescentadas na carga.
+
 | Coluna | Tipo final | Observação |
 |---|---|---|
 | `id_venda` | texto | UUID, chave da deduplicação |
@@ -163,7 +182,9 @@ dbt build --vars "{raw_path: '../data/escala/vendas_raw.tsv'}" --exclude tag:bas
 | `quantidade` | inteiro | 1 a 10 |
 | `valor_unitario` | decimal(18,2) | anulável |
 | `status_pedido` | texto | Concluído, Cancelado, Pendente, Devolvido |
-| `enviado_em` | timestamp | momento do envio, define a versão mais recente |
+| `enviado_em` | timestamp | momento do envio, informado por quem envia |
+| `arquivo_origem` | texto | arquivo de onde veio a linha; nulo no BigQuery |
+| `carregado_em` | timestamp | momento da carga no destino, define a versão mais recente |
 | `valor_total` | decimal(18,2) | derivada: `quantidade * valor_unitario` |
 
 ## Baseline em Python
@@ -185,13 +206,14 @@ gravados com `--output CAMINHO`. `--input CAMINHO` troca o arquivo de entrada.
 dbt_project/
   dbt_project.yml
   profiles.yml
-  macros/      tipo_decimal.sql
+  macros/      tipo_decimal.sql  conversao_segura.sql  colunas_ingestao.sql
   models/
     staging/   _sources.yml  _staging.yml  stg_vendas.sql
-    marts/     _marts.yml    fct_vendas.sql
+    marts/     _marts.yml    fct_vendas.sql  quarentena_vendas.sql
   tests/
     baseline/  contagens_iguais_ao_baseline.sql  receita_igual_ao_baseline.sql
-    versao/    fct_tem_a_versao_mais_recente.sql
+    versao/    fct_tem_a_versao_mais_recente.sql  sem_empate_entre_versoes.sql
+    qualidade/ rejeicao_dentro_do_limite.sql
   target/      gerado: artefatos e local.duckdb
   logs/        gerado
 ```
@@ -200,9 +222,13 @@ dbt_project/
 
 | Objeto | Materialização | O que faz |
 |---|---|---|
-| `raw.vendas_raw` | source externa | `read_csv` direto no TSV, com `all_varchar=true` |
-| `stg_vendas` | view | `trim`, `''` e `NULL` para nulo em todas as colunas, `cast` |
-| `fct_vendas` | table | `row_number()` por `id_venda` e `valor_total` |
+| `raw.vendas_raw` | source externa | `read_csv` no TSV, com o nome e a data do arquivo |
+| `stg_vendas` | view | `trim`, nulos, conversão segura e `motivo_rejeicao` |
+| `quarentena_vendas` | table | linhas que não converteram, com motivo e valor |
+| `fct_vendas` | incremental | versão mais recente das linhas válidas e `valor_total` |
+
+As macros isolam as diferenças entre os motores: `conversao_segura` (`try_cast` ou `safe_cast`),
+`tipo_decimal` e `colunas_ingestao` (de onde vêm `arquivo_origem` e `carregado_em`).
 
 O caminho de entrada é a var `raw_path`:
 
@@ -212,19 +238,23 @@ dbt build --vars "{raw_path: '../data/outro.tsv'}"
 
 Diferenças em relação ao baseline:
 
-- Um valor que não converte interrompe o `dbt build`, em vez de ser descartado e contado.
-- A deduplicação mantém o `enviado_em` mais recente; o baseline, a primeira ocorrência. Na
-  carga inicial o resultado é o mesmo, porque as cópias são idênticas.
+- Um valor que não converte vai para a quarentena; o baseline descarta e conta.
+- A deduplicação mantém a carga mais recente; o baseline, a primeira ocorrência. Na carga
+  inicial o resultado é o mesmo, porque as cópias são idênticas.
 - O `trim` do DuckDB remove espaços; o `strip` do Python remove qualquer espaço em branco.
 
 ## Testes
 
-São 10 testes:
+São 13 testes:
 
 - `unique` e `not_null` em `id_venda`.
-- `not_null` em `data_pedido`, `quantidade`, `status_pedido` e `enviado_em`.
+- `not_null` em `data_pedido`, `quantidade`, `status_pedido`, `enviado_em` e `carregado_em`.
 - `accepted_values` em `status_pedido`.
-- `fct_tem_a_versao_mais_recente`, que vale para qualquer arquivo.
+- `fct_tem_a_versao_mais_recente`: cada venda tem a carga mais recente.
+- `sem_empate_entre_versoes`: falha se uma venda tiver versões diferentes na mesma carga e no mesmo
+  arquivo (compara status, quantidade, valor e `enviado_em`).
+- `rejeicao_dentro_do_limite`: falha se mais de 1 por mil das linhas for para a quarentena
+  (var `limite_rejeicao_por_mil`).
 - `contagens_iguais_ao_baseline` e `receita_igual_ao_baseline`.
 
 Os dois últimos têm os números fixos no SQL:
@@ -245,11 +275,10 @@ Ao mudar o gerador ou usar outro arquivo, atualize os testes e o `ESPERADO` do b
 
 ## Qualidade de código
 
-As verificações abaixo não cobrem os arquivos Terraform.
-
 Regras: sem comentários nem docstrings, até 300 linhas por arquivo e 100 colunas por linha.
 As explicações ficam nos READMEs, não no código. O [CI](.github/workflows/ci.yml) roda o lint, o
-baseline, o dbt no DuckDB e a validação do Terraform a cada PR.
+baseline, o dbt no DuckDB (carga inicial, novidades e quarentena) e o `fmt` e o `validate` do
+Terraform a cada PR.
 
 | Comando | O que faz |
 |---|---|
@@ -267,7 +296,7 @@ baseline, o dbt no DuckDB e a validação do Terraform a cada PR.
 - O pre-commit roda as mesmas verificações. Se um hook alterar arquivos, refaça o `git add`.
 - `#!`, `# noqa`, `# type:` e `# pragma` são aceitos em Python.
 - O sqlfluff usa o templater `jinja`. Cada macro `dbt.*` nova precisa de um substituto em
-  `tools/sqlfluff_libs/dbt.py`.
+  `tools/sqlfluff_libs/dbt.py`, e cada macro do projeto, um em `.sqlfluff`.
 
 ## Licença
 

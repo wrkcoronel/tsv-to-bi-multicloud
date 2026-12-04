@@ -10,3 +10,5 @@ library_path = tools/sqlfluff_libs
 
 [sqlfluff:templater:jinja:macros]
 tipo_decimal = {% macro tipo_decimal() %}decimal(18, 2){% endmacro %}
+conversao_segura = {% macro conversao_segura(expressao, tipo) %}try_cast({{ expressao }} as {{ tipo }}){% endmacro %}
+colunas_ingestao = {% macro colunas_ingestao() %}arquivo_origem, carregado_em{% endmacro %}

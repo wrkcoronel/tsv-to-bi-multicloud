@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import json
 import sys
 import time
 from collections import Counter, defaultdict
@@ -12,20 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_INPUT = ROOT / "data" / "vendas_raw.tsv"
 
-COLUNAS = [
-    "id_venda",
-    "data_pedido",
-    "cliente_nome",
-    "cliente_email",
-    "cidade",
-    "uf",
-    "categoria",
-    "produto_nome",
-    "quantidade",
-    "valor_unitario",
-    "status_pedido",
-    "enviado_em",
-]
+COLUNAS = [c["name"] for c in json.loads((ROOT / "data" / "colunas.json").read_text("utf-8"))]
 NULOS = {"", "NULL"}
 STATUS_VALIDOS = {"Concluído", "Cancelado", "Pendente", "Devolvido"}
 

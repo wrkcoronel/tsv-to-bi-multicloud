@@ -45,19 +45,23 @@ terraform -chdir=terraform/gcp apply -var project_id=SEU_PROJETO
 |---|---|
 | `google_project_service` | ativa a API do BigQuery |
 | `google_bigquery_dataset` | `raw` e `vendas` |
-| `google_bigquery_table` | `raw.vendas_raw`, 12 colunas `STRING` |
+| `google_bigquery_table` | `raw.vendas_raw`: 12 colunas `STRING` e `carregado_em`, partição diária |
 
 O Terraform cuida só da estrutura: um `apply` não carrega nem apaga dados. O `terraform.tfstate`
 é local e fica fora do git.
 
 ## Carga inicial
 
-Na raiz do projeto. `--replace` **substitui todo o conteúdo** da tabela:
+A tabela tem uma 13ª coluna, `carregado_em`, com padrão `CURRENT_TIMESTAMP()` e partição diária.
+O `bq load` recebe o esquema das 12 colunas do TSV (`data\colunas.json`) para que o padrão seja
+aplicado. `--replace` não serve aqui: ele trocaria o esquema e perderia a partição. Para
+substituir o conteúdo, esvazie a tabela antes:
 
 ```powershell
-bq --project_id=SEU_PROJETO --location=southamerica-east1 load --replace `
+bq --project_id=SEU_PROJETO query --use_legacy_sql=false "truncate table raw.vendas_raw"
+bq --project_id=SEU_PROJETO --location=southamerica-east1 load --noreplace `
   --source_format=CSV --field_delimiter=tab --skip_leading_rows=1 `
-  raw.vendas_raw data\vendas_raw.tsv
+  raw.vendas_raw data\vendas_raw.tsv data\colunas.json
 ```
 
 - A carga grava campos vazios como `NULL`. O texto `NULL`, os espaços e as duplicatas chegam como
@@ -101,7 +105,7 @@ Acrescenta linhas à tabela, com `--noreplace`:
 python data\gerar_novidades.py
 bq --project_id=SEU_PROJETO --location=southamerica-east1 load --noreplace `
   --source_format=CSV --field_delimiter=tab --skip_leading_rows=1 `
-  raw.vendas_raw data\vendas_novidades.tsv
+  raw.vendas_raw data\vendas_novidades.tsv data\colunas.json
 ```
 
 Depois, em `dbt_project/`:
@@ -118,7 +122,10 @@ dbt build --target gcp --exclude tag:baseline
 | Receita por status | igual à do [teste local](../../README.md#dados-que-mudam) |
 | Tempo do `bq load` (621 KB, 1 execução) | 7,3 s |
 
-Enviar o mesmo arquivo de novo duplica linhas na raw, mas não no `fct_vendas`.
+Enviar o mesmo arquivo de novo duplica linhas na raw, mas não no `fct_vendas`. Com 39 MiB, o
+`fct_vendas` incremental foi cobrado em 88 MiB, contra 44 MiB no `--full-refresh`: o filtro por
+`carregado_em` vem de outra consulta e não elimina partições, e o `merge` lê a tabela de destino.
+O ganho do incremental aqui é processar menos linhas, não pagar menos.
 
 ## Por que sem Cloud Storage
 

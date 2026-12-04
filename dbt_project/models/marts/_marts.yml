@@ -2,13 +2,15 @@ version: 2
 
 models:
   - name: fct_vendas
-    description: Uma linha por venda, com a versao enviada mais recentemente.
+    description: Uma linha por venda valida, com a versao carregada mais recentemente.
     columns:
       - name: id_venda
         data_tests: [unique, not_null]
       - name: data_pedido
         data_tests: [not_null]
       - name: enviado_em
+        data_tests: [not_null]
+      - name: carregado_em
         data_tests: [not_null]
       - name: quantidade
         data_tests: [not_null]
@@ -18,3 +20,5 @@ models:
           - accepted_values:
               arguments:
                 values: ["Concluído", "Cancelado", "Pendente", "Devolvido"]
+  - name: quarentena_vendas
+    description: Linhas recusadas por valores que nao convertem, com o motivo.

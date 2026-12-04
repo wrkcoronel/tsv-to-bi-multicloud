@@ -7,5 +7,9 @@ sources:
         config:
           meta:
             external_location: >-
-              read_csv('{{ var("raw_path", "../data/vendas_raw.tsv") }}',
-              delim='\t', header=true, quote='"', escape='"', all_varchar=true)
+              (select v.* exclude (filename), v.filename as arquivo_origem,
+              cast(b.last_modified as timestamp) as carregado_em
+              from read_csv('{{ var("raw_path", "../data/vendas_raw.tsv") }}',
+              delim='\t', header=true, quote='"', escape='"', all_varchar=true, filename=true) as v
+              inner join read_blob('{{ var("raw_path", "../data/vendas_raw.tsv") }}') as b
+              on v.filename = b.filename)
