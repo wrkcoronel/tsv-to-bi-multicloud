@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: fct_vendas
+    description: Uma linha por venda, sem duplicatas, tipada e com valor_total.
+    columns:
+      - name: id_venda
+        data_tests: [unique, not_null]
+      - name: data_pedido
+        data_tests: [not_null]
+      - name: quantidade
+        data_tests: [not_null]
+      - name: status_pedido
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["Concluído", "Cancelado", "Pendente", "Devolvido"]

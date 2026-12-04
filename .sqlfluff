@@ -1,0 +1,9 @@
+[sqlfluff]
+dialect = duckdb
+templater = jinja
+encoding = utf-8
+max_line_length = 100
+sql_file_exts = .sql
+
+[sqlfluff:templater:jinja]
+library_path = tools/sqlfluff_libs

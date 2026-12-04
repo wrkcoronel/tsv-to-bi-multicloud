@@ -1,0 +1,44 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format
+        entry: ruff format
+        language: python
+        additional_dependencies: [ruff==0.17.6]
+        types: [python]
+      - id: ruff
+        name: ruff
+        entry: ruff check
+        language: python
+        additional_dependencies: [ruff==0.17.6]
+        types: [python]
+      - id: pylint-tamanho
+        name: pylint too-many-lines
+        entry: pylint
+        language: python
+        additional_dependencies: [pylint==4.1.5]
+        types: [python]
+      - id: sem-comentarios
+        name: proibir comentarios
+        entry: python tools/check_no_comments.py
+        language: python
+        additional_dependencies: [pyyaml==6.0.4]
+        types_or: [python, sql, yaml]
+      - id: limites
+        name: limite de linhas e colunas
+        entry: python tools/check_limites.py
+        language: python
+        types_or: [python, sql, yaml]
+      - id: sqlfluff-fix
+        name: sqlfluff fix
+        entry: sqlfluff fix
+        language: python
+        additional_dependencies: [sqlfluff==4.6.0]
+        types: [sql]
+      - id: sqlfluff-lint
+        name: sqlfluff lint
+        entry: sqlfluff lint
+        language: python
+        additional_dependencies: [sqlfluff==4.6.0]
+        types: [sql]
