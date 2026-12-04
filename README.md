@@ -75,6 +75,17 @@ Os testes com a tag `baseline` conferem números fixos da carga inicial, por iss
 Vendas apagadas na origem não são detectadas. O baseline processa um arquivo por vez e não
 combina versões.
 
+Para um arquivo maior, `--escala N` grava `N` blocos de 200 mil linhas em
+`data/escala/vendas_raw.tsv`. O primeiro bloco é idêntico ao arquivo padrão, e os testes com a tag
+`baseline` não valem para essa escala. As listas de UFs, categorias e marcas ficam em
+`data/catalogo.py`.
+
+```powershell
+python data\gerar_vendas_raw.py --escala 17
+cd dbt_project
+dbt build --vars "{raw_path: '../data/escala/vendas_raw.tsv'}" --exclude tag:baseline
+```
+
 ## Colunas
 
 | Coluna | Tipo final | Observação |

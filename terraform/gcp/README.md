@@ -126,11 +126,66 @@ quem produz o arquivo também dispara o envio, o `bq load` direto bastou. Em tro
 arquivos originais na nuvem nem gatilho por chegada de arquivo. A versão com bucket está no
 histórico do git.
 
+## Benchmark: arquivo pequeno e grande
+
+Medição de 03/12/2026, a partir da máquina do [teste local](../../README.md#máquina), contra
+`southamerica-east1`. O arquivo grande é gerado com `--escala 17`.
+
+| Medida | 200 mil linhas (39 MiB) | 3,4 milhões (671 MiB) |
+|---|---|---|
+| `bq load --replace`, comando completo | 11,2 s | 39,5 s |
+| `bq load`, job no BigQuery | 4,2 s | 9,1 s |
+| `dbt build` no BigQuery, processo | 16,4 s | 16,7 s |
+| `dbt build` no BigQuery, models e testes | 11,8 s | 12,1 s |
+| Dados cobrados por `dbt build` | 177 MiB | 1.447 MiB |
+| `dbt build` no DuckDB local, processo | 4,6 s | 13,0 s |
+| `dbt build` no DuckDB local, models e testes | 0,95 s | 5,6 s |
+| `baseline.py`, processo | 2,7 s | 52,4 s |
+| `baseline.py`, pico de memória | 246 MB | 4,5 GB |
+
+- Os tempos de `bq load` e `dbt build` são medianas de 3 execuções.
+- No arquivo grande rodam 10 testes; os de números fixos ficam de fora. No pequeno, 12.
+- No pequeno, os valores do DuckDB e do baseline vêm da medição local anterior, ainda sem
+  `enviado_em`, e a memória foi medida de outra forma (`tracemalloc`, no grande o pico do processo).
+- Os totais por status do arquivo grande são iguais no BigQuery e no DuckDB.
+- O valor em reais não foi conferido no faturamento.
+
+## Rede durante as cargas
+
+O comando completo inclui o envio pela internet; o tempo do job vem das estatísticas do BigQuery
+(`startTime` a `endTime`).
+
+| Medida | 39 MiB | 671 MiB |
+|---|---|---|
+| Comando completo, menor e maior | 9,8 a 12,6 s | 32,9 a 48,2 s |
+| Bytes enviados pela placa de rede | 40 MiB | 678 MiB |
+| Fora do job: envio e partida do `bq`, mediana | 6,8 s | 28,1 s |
+
+- Conexão por cabo, placa de 1 Gbps. A velocidade contratada não foi registrada.
+- O envio total ficou cerca de 1% acima do tamanho do arquivo grande, sinal de que nada mais
+  enviava um volume relevante. O contador da placa não separa por programa.
+- Antes das cargas, 10 s ociosos: 0,04 Mbit/s de envio e 0,30 Mbit/s de recepção. Os programas do
+  dia a dia estavam abertos.
+- No arquivo grande, os 678 MiB em 28,1 s dão uma média de pelo menos 200 Mbit/s.
+- A maior parte da variação entre execuções está fora do job. Para comparar clouds, use o tempo
+  do job e meça o envio da mesma forma.
+
+## Esforço
+
+| Item | Valor |
+|---|---|
+| Terraform | 4 recursos |
+| Diferença de SQL em relação ao DuckDB | 1 macro (`tipo_decimal`) |
+| `destroy` | 2,7 s |
+| `apply` do zero | 9,3 s |
+
 ## Remoção
 
 ```powershell
 terraform -chdir=terraform/gcp destroy -var project_id=SEU_PROJETO
 ```
 
-Apaga os datasets e todos os dados, inclusive as tabelas do dbt. A API continua ativa. O ciclo de
-`destroy` e novo `apply` ainda não foi testado.
+Apaga os datasets e todos os dados, inclusive as tabelas do dbt. A API continua ativa.
+
+O ciclo foi testado: depois do `destroy`, um `apply`, a carga inicial e o `dbt build` voltaram a
+passar nos 12 testes, com os mesmos números.
