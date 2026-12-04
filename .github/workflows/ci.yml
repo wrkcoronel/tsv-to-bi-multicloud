@@ -44,7 +44,7 @@ jobs:
           python - <<'PY'
           import duckdb
           banco = duckdb.connect("target/local.duckdb", read_only=True)
-          total = banco.sql("select count(*) from quarentena_vendas").fetchone()[0]
+          total = banco.sql("select count(*) from quarentena_vendas").fetchall()[0][0]
           assert total == 5, total
           PY
 

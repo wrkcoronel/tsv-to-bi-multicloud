@@ -2,3 +2,4 @@ faker==40.69.0
 numpy==2.5.5
 dbt-core==1.12.8
 dbt-duckdb==1.11.1
+duckdb==2.0.1
