@@ -79,11 +79,8 @@ gerar_vendas_raw.py -> vendas_raw.tsv -+-> baseline.py                 (Python, 
 Testado com Python 3.13. No 3.15, o dbt Core 1.11 não iniciou (`mashumaro UnserializableField`);
 a versão fixada hoje, 1.12.8, não foi testada nele.
 
-| Arquivo | Conteúdo |
-|---|---|
-| `requirements.txt` | gerador, baseline e dbt com DuckDB |
-| `requirements-dev.txt` | o anterior, mais lint e pre-commit |
-| `requirements-clouds.txt` | o primeiro, mais os adaptadores de GCP, AWS e Azure |
+`requirements.txt` cobre gerador, baseline e dbt com DuckDB; `requirements-dev.txt` acrescenta
+lint e pre-commit, e `requirements-clouds.txt`, os adaptadores de GCP, AWS e Azure.
 
 ```powershell
 py -3.13 -m venv venv
@@ -97,8 +94,7 @@ $env:PYTHONUTF8='1'
 dbt build
 ```
 
-O `dbt build` precisa rodar dentro de `dbt_project/`: o `profiles.yml` e o caminho do TSV são
-relativos ao diretório atual.
+O `dbt build` roda dentro de `dbt_project/`: `profiles.yml` e TSV são relativos a essa pasta.
 
 ## Gerador
 
@@ -144,7 +140,8 @@ dbt build --vars "{raw_path: '../data/vendas_*.tsv'}" --exclude tag:baseline
 ```
 
 Os testes com a tag `baseline` conferem números fixos da carga inicial, por isso ficam de fora.
-As 5 linhas inválidas vão para `quarentena_vendas`.
+As 5 linhas inválidas vão para `quarentena_vendas`. Se a versão nova de uma venda que já existe
+for recusada, o `fct_vendas` mantém a versão anterior; o motivo fica só na quarentena.
 
 | Após as novidades | Antes | Depois |
 |---|---|---|
@@ -152,8 +149,7 @@ As 5 linhas inválidas vão para `quarentena_vendas`.
 | Receita Concluído | 404.080.771,16 | 411.244.944,78 |
 | Receita Pendente | 68.138.591,44 | 65.909.662,44 |
 
-Vendas apagadas na origem não são detectadas. O baseline processa um arquivo por vez e não
-combina versões.
+Vendas apagadas na origem não são detectadas. O baseline não combina versões.
 
 Para um arquivo maior, `--escala N` grava `N` blocos de 200 mil linhas em
 `data/escala/vendas_raw.tsv`. O primeiro bloco é idêntico ao arquivo padrão, e os testes com a tag
@@ -253,8 +249,9 @@ São 13 testes:
 - `fct_tem_a_versao_mais_recente`: cada venda tem a carga mais recente.
 - `sem_empate_entre_versoes`: falha se uma venda tiver versões diferentes na mesma carga e no mesmo
   arquivo (compara status, quantidade, valor e `enviado_em`).
-- `rejeicao_dentro_do_limite`: falha se mais de 1 por mil das linhas for para a quarentena
-  (var `limite_rejeicao_por_mil`).
+- `rejeicao_dentro_do_limite`: falha se, em alguma carga (`carregado_em` e `arquivo_origem`),
+  mais de 5 por mil das linhas forem para a quarentena (var `limite_rejeicao_por_mil`). O segundo
+  envio de teste tem 1,7 por mil.
 - `contagens_iguais_ao_baseline` e `receita_igual_ao_baseline`.
 
 Os dois últimos têm os números fixos no SQL:
