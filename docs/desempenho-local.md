@@ -54,4 +54,4 @@ contra 0,025 s de `datetime.fromisoformat`. O baseline continua usando `strptime
 | `stg_vendas` | 0,11 s |
 
 Os itens rodam em paralelo, então seus tempos se sobrepõem. Os totais dos dois pipelines não são
-diretamente comparáveis: o dbt também grava um banco e roda 8 testes.
+diretamente comparáveis: o dbt também grava um banco e, na época, rodava 8 testes.
