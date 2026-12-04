@@ -1,0 +1,59 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pipeline-local:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Dependencias
+        run: |
+          pacotes='faker|numpy|ruff|pylint|sqlfluff|pyyaml|dbt-core|dbt-duckdb'
+          grep -E "^($pacotes)==" requirements.txt > ci-requirements.txt
+          pip install -r ci-requirements.txt
+
+      - name: Lint
+        run: python tools/lint.py
+
+      - name: Gerador e baseline
+        run: |
+          python data/gerar_vendas_raw.py
+          python pipelines/baseline.py
+
+      - name: dbt com a carga inicial
+        working-directory: dbt_project
+        run: dbt build
+
+      - name: dbt com as novidades
+        run: |
+          python data/gerar_novidades.py
+          cd dbt_project
+          dbt build --vars "{raw_path: '../data/vendas_*.tsv'}" --exclude tag:baseline
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Formatacao
+        run: terraform fmt -check -recursive terraform
+
+      - name: Validacao
+        run: |
+          for pasta in terraform/gcp terraform/aws terraform/azure; do
+            terraform -chdir=$pasta init -backend=false -input=false
+            terraform -chdir=$pasta validate
+          done
