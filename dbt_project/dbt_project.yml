@@ -18,6 +18,13 @@ data_tests:
 models:
   vendas:
     staging:
-      +materialized: view
+      +materialized: "{{ 'table' if target.type == 'athena' else 'view' }}"
     marts:
       +materialized: table
+      fct_vendas:
+        +materialized: incremental
+        +unique_key: id_venda
+        +incremental_strategy: >-
+          {{ 'merge' if target.type in ['bigquery', 'athena'] else 'delete+insert' }}
+        +table_type: "{{ 'iceberg' if target.type == 'athena' else none }}"
+        +cluster_by: "{{ ['id_venda'] if target.type == 'bigquery' else none }}"
