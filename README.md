@@ -1,9 +1,56 @@
 # tsv-to-bi-multicloud
 
-Pipeline local que transforma um TSV de vendas sintéticas em uma tabela analítica, em duas
-implementações independentes que chegam aos mesmos números: Python puro e dbt sobre DuckDB.
-O mesmo projeto dbt roda no [GCP](terraform/gcp/README.md) (BigQuery), na
-[AWS](terraform/aws/README.md) (Athena) e na [Azure](terraform/azure/README.md) (Azure SQL).
+Um arquivo TSV, dados que mudam e nenhum servidor próprio: qual cloud resolve? O mesmo pipeline
+foi implementado e medido no [GCP](terraform/gcp/README.md), na [AWS](terraform/aws/README.md) e na
+[Azure](terraform/azure/README.md), com Terraform e dbt.
+
+```text
+TSV -> raw (acumula todos os envios) -> stg_vendas -> fct_vendas (versão mais recente)
+```
+
+## Conclusão
+
+- **As três chegam aos mesmos totais**, com cerca de 200 mil e 3,4 milhões de linhas.
+- **Para este caso, o GCP foi a opção mais adequada entre as configurações testadas:** recebe o
+  arquivo direto do computador, tratou o volume maior mais rápido e roda em São Paulo.
+- **AWS:** atende, mas o Athena exige o S3, e a conta usada só permitia Ohio.
+- **Azure:** exigiu um carregador próprio, e o banco pequeno e gratuito ficou lento no volume maior.
+  Isso não vale para outros serviços ou tamanhos da Azure.
+- **Lock-in:** o SQL quase não mudou. O que prende é a infraestrutura e a forma de carregar.
+
+Os dados são sintéticos. Custo em reais, orquestração, autenticação de usuários e painel de BI
+ficaram fora do escopo medido.
+
+## Comparação entre as clouds
+
+| Medida | GCP | AWS | Azure |
+|---|---|---|---|
+| Serviço | BigQuery | S3 e Athena | Azure SQL, 2 vCores |
+| Região | `southamerica-east1` | `us-east-2` | `brazilsouth` |
+| Envio e carga, 39 MiB | 11,2 s | 4,7 s (só envio) | 15,4 s |
+| Envio e carga, 671 MiB | 39,5 s | 22,4 s (só envio) | 186,1 s |
+| `dbt build`, 39 MiB | 16,4 s | 32,4 s | 36,1 s |
+| `dbt build`, 671 MiB | 16,7 s | 38,7 s | 274,5 s |
+| Dados cobrados ou lidos, 671 MiB | 1.447 MiB | 1.483 MiB | cobrança por computação |
+| `destroy` / `apply` | 2,7 s / 9,3 s | 12,3 s / 15,5 s | 52,0 s / 199,1 s |
+| Entrada do arquivo | `bq load` | cópia para o S3 | script próprio |
+| Mudanças nos models | 1 macro | nenhuma | nenhuma |
+
+As três chegam aos mesmos totais. Ao comparar os tempos, considere:
+
+- A AWS está em Ohio, a única região permitida na conta usada; o envio não é comparável.
+- Na AWS não há carga: a leitura do arquivo acontece dentro do `dbt build`.
+- A Azure foi medida em um banco de uso geral, pequeno e gratuito. O resultado vale para essa
+  configuração.
+- Cada medição foi feita em uma noite, de uma única máquina. Detalhes nos READMEs de cada cloud.
+- A rede não foi registrada do mesmo modo. No GCP há medição ociosa antes das cargas e o tempo
+  da cloud separado do envio; na AWS e na Azure há só os bytes enviados, sem medição ociosa nem
+  separação. Durante a medição da Azure, houve comandos pequenos na AWS na mesma conexão.
+
+## Ambiente local
+
+Sem cloud, o pipeline roda em duas implementações independentes que chegam aos mesmos números:
+Python puro e dbt sobre DuckDB. Os tempos estão no [teste local](docs/desempenho-local.md).
 
 ```text
 gerar_vendas_raw.py -> vendas_raw.tsv -+-> baseline.py                 (Python, stdlib)
@@ -178,87 +225,6 @@ Os dois últimos têm os números fixos no SQL:
 | Receita Concluído em SP | 90.805.405,69 |
 
 Ao mudar o gerador ou usar outro arquivo, atualize os testes e o `ESPERADO` do baseline.
-
-## Comparação entre as clouds
-
-| Medida | GCP | AWS | Azure |
-|---|---|---|---|
-| Serviço | BigQuery | S3 e Athena | Azure SQL, 2 vCores |
-| Região | `southamerica-east1` | `us-east-2` | `brazilsouth` |
-| Envio e carga, 39 MiB | 11,2 s | 4,7 s (só envio) | 15,4 s |
-| Envio e carga, 671 MiB | 39,5 s | 22,4 s (só envio) | 186,1 s |
-| `dbt build`, 39 MiB | 16,4 s | 32,4 s | 36,1 s |
-| `dbt build`, 671 MiB | 16,7 s | 38,7 s | 274,5 s |
-| Dados cobrados ou lidos, 671 MiB | 1.447 MiB | 1.483 MiB | cobrança por computação |
-| `destroy` / `apply` | 2,7 s / 9,3 s | 12,3 s / 15,5 s | 52,0 s / 199,1 s |
-| Entrada do arquivo | `bq load` | cópia para o S3 | script próprio |
-| Mudanças nos models | 1 macro | nenhuma | nenhuma |
-
-As três chegam aos mesmos totais. Ao comparar os tempos, considere:
-
-- A AWS está em Ohio, a única região permitida na conta usada; o envio não é comparável.
-- Na AWS não há carga: a leitura do arquivo acontece dentro do `dbt build`.
-- A Azure foi medida em um banco de uso geral, pequeno e gratuito. O resultado vale para essa
-  configuração.
-- Cada medição foi feita em uma noite, de uma única máquina. Detalhes nos READMEs de cada cloud.
-
-## Teste de desempenho local
-
-Medição de 03/12/2026 com o arquivo padrão da época (200.000 linhas, cerca de 37 MB, ainda
-sem a coluna `enviado_em`).
-
-### Máquina
-
-| Item | Valor |
-|---|---|
-| CPU | AMD Ryzen 7 5700X, 8 núcleos e 16 threads |
-| RAM | 16 GB (2 x 8 GB a 2666 MT/s) |
-| Disco | ADATA SU650, SSD SATA de 224 GB |
-| Sistema | Windows 10 IoT Enterprise LTSC (10.0.19044) |
-| Software | Python 3.13.17, dbt Core 1.12.8, dbt-duckdb 1.11.1, DuckDB 2.0.1 |
-
-### Método
-
-- **Baseline por etapa:** uma execução de aquecimento e 5 medidas no mesmo processo, com
-  `time.perf_counter`.
-- **Processo completo:** 5 execuções de cada pipeline, do início ao fim do comando.
-- **dbt:** `dbt build` com 4 threads, sobre um banco já existente. Os tempos internos vêm de
-  `target/run_results.json`.
-- **Memória:** `tracemalloc`, em execução separada. Conta só alocações do Python.
-- **`strptime`:** teste isolado com 198.000 conversões de uma mesma data, menor de 3 repetições.
-
-Os valores são medianas, salvo indicação, com arquivos provavelmente já em cache. Os scripts de
-medição não fazem parte do repositório.
-
-### Baseline: 2,7 s
-
-| Etapa | Tempo |
-|---|---|
-| Ler, deduplicar e transformar | 2,37 s |
-| Somente ler o CSV (parte da etapa acima) | 0,38 s |
-| Resumo das receitas | 0,11 s |
-| Gravar o resultado (apenas com `--output`) | 0,84 s |
-
-Pico de memória: 246 MB, porque todos os registros ficam em memória.
-
-O maior custo isolado é a conversão da data: `datetime.strptime` levou 1,00 s no teste isolado,
-contra 0,025 s de `datetime.fromisoformat`. O baseline continua usando `strptime`.
-
-### dbt: 4,55 s
-
-| Parte | Tempo |
-|---|---|
-| Execução de models e testes | 0,95 s |
-| Restante: inicialização, leitura do projeto e encerramento | cerca de 3,6 s |
-
-| Item mais lento | Tempo |
-|---|---|
-| `fct_vendas` | 0,45 s |
-| `contagens_iguais_ao_baseline` (lê o TSV de novo) | 0,22 s |
-| `stg_vendas` | 0,11 s |
-
-Os itens rodam em paralelo, então seus tempos se sobrepõem. Os totais dos dois pipelines não são
-diretamente comparáveis: o dbt também grava um banco e roda 8 testes.
 
 ## Qualidade de código
 
