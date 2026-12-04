@@ -3,7 +3,11 @@ with
 {% if is_incremental() %}
     atual as (
 
-        select max(carregado_em) as ultima_carga
+        select
+            coalesce(
+                max(carregado_em),
+                cast('1900-01-01' as {{ dbt.type_timestamp() }})
+            ) as ultima_carga
         from {{ this }}
 
     ),

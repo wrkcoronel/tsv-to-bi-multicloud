@@ -123,9 +123,10 @@ dbt build --target gcp --exclude tag:baseline
 | Tempo do `bq load` (621 KB, 1 execução) | 7,3 s |
 
 Enviar o mesmo arquivo de novo duplica linhas na raw, mas não no `fct_vendas`. Com 39 MiB, o
-`fct_vendas` incremental foi cobrado em 88 MiB, contra 44 MiB no `--full-refresh`: o filtro por
-`carregado_em` vem de outra consulta e não elimina partições, e o `merge` lê a tabela de destino.
-O ganho do incremental aqui é processar menos linhas, não pagar menos.
+`fct_vendas` foi cobrado em 44 MiB no `--full-refresh` e em 53 MiB num build incremental sem
+dados novos: o filtro por `carregado_em` vem de outra consulta e não elimina partições, e o
+`merge` lê a tabela de destino. `quarentena_vendas` (20 MiB) e os testes (90 MiB) leem a
+`stg_vendas` inteira a cada build. O ganho do incremental aqui é escrever menos, não pagar menos.
 
 ## Por que sem Cloud Storage
 
