@@ -26,6 +26,7 @@ ficaram fora do escopo medido.
 | Medida | GCP | AWS | Azure |
 |---|---|---|---|
 | Serviço | BigQuery | S3 e Athena | Azure SQL, 2 vCores |
+| Categoria | warehouse colunar | consulta em data lake | banco relacional |
 | Região | `southamerica-east1` | `us-east-2` | `brazilsouth` |
 | Envio e carga, 39 MiB | 11,2 s | 4,7 s (só envio) | 15,4 s |
 | Envio e carga, 671 MiB | 39,5 s | 22,4 s (só envio) | 186,1 s |
@@ -41,7 +42,9 @@ As três chegam aos mesmos totais. Ao comparar os tempos, considere:
 - A AWS está em Ohio, a única região permitida na conta usada; o envio não é comparável.
 - Na AWS não há carga: a leitura do arquivo acontece dentro do `dbt build`.
 - A Azure foi medida em um banco de uso geral, pequeno e gratuito. O resultado vale para essa
-  configuração.
+  configuração; o equivalente ao BigQuery na Azure seria Fabric ou Synapse, que não foram testados.
+- No GCP, o `dbt build` levou quase o mesmo tempo com 39 e 671 MiB: com esse volume, o tempo
+  medido é sobretudo latência fixa das consultas, e não capacidade de processamento.
 - Cada medição foi feita em uma noite, de uma única máquina. Detalhes nos READMEs de cada cloud.
 - A rede não foi registrada do mesmo modo. No GCP há medição ociosa antes das cargas e o tempo
   da cloud separado do envio; na AWS e na Azure há só os bytes enviados, sem medição ociosa nem
@@ -59,7 +62,8 @@ gerar_vendas_raw.py -> vendas_raw.tsv -+-> baseline.py                 (Python, 
 
 ## Execução
 
-Requer Python 3.13. O dbt Core 1.11 não inicia no 3.15 (`mashumaro UnserializableField`).
+Testado com Python 3.13. No 3.15, o dbt Core 1.11 não iniciou (`mashumaro UnserializableField`);
+a versão fixada hoje, 1.12.8, não foi testada nele.
 
 ```powershell
 py -3.13 -m venv venv
@@ -231,6 +235,8 @@ Ao mudar o gerador ou usar outro arquivo, atualize os testes e o `ESPERADO` do b
 As verificações abaixo não cobrem os arquivos Terraform.
 
 Regras: sem comentários nem docstrings, até 300 linhas por arquivo e 100 colunas por linha.
+As explicações ficam nos READMEs, não no código. O [CI](.github/workflows/ci.yml) roda o lint, o
+baseline, o dbt no DuckDB e a validação do Terraform a cada PR.
 
 | Comando | O que faz |
 |---|---|
