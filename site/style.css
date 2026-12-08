@@ -384,6 +384,26 @@ td code {
   border-top: 1px solid var(--regua-fina);
 }
 
+.total td {
+  border-top: 1px solid var(--regua-fina);
+  font-weight: 700;
+}
+
+.recuo {
+  padding-left: 28px;
+}
+
+.aviso {
+  margin: 0 0 1.5rem;
+  padding: 12px 16px;
+  border-left: 3px solid var(--link);
+  background: var(--codigo-fundo);
+}
+
+.aviso p {
+  margin: 0;
+}
+
 .listagem pre {
   margin: 0;
   padding: 14px 16px;
