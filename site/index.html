@@ -224,8 +224,11 @@
           (<code>carregado_em</code>, <code>arquivo_origem</code>, <code>enviado_em</code>),</span>
           <span class="numero-eq">(1)</span>
         </div>
-        <p>O critério principal é <code>carregado_em</code>, registrado por quem recebe o arquivo. O relógio de
-        quem envia (<code>enviado_em</code>) só desempata. A Listagem <a href="#listagem-1">1</a> mostra a
+        <p>O critério principal é <code>carregado_em</code>, registrado por quem recebe o arquivo. Os outros dois
+        só contam quando duas cargas têm o mesmo horário. O desempate por <code>arquivo_origem</code> compara
+        texto, então só faz sentido se o nome do arquivo tiver ordem, como uma data no início. No BigQuery essa
+        coluna é nula, e o desempate cai direto em <code>enviado_em</code>, o relógio de quem envia.
+        A Listagem <a href="#listagem-1">1</a> mostra a
         implementação, um model incremental do dbt (<a href="#ref-6">dbt Labs, 2026</a>).</p>
 
         <figure class="listagem" id="listagem-1">
@@ -323,7 +326,8 @@ row_number() over (
         <p>O CI no GitHub Actions roda, a cada PR, o lint, o gerador, o baseline, o <code>dbt build</code> com os
         dois envios e confere que a quarentena tem exatamente 5 linhas. Um segundo job roda
         <code>terraform fmt -check</code> e <code>validate</code> nas três clouds. O lint usa ruff, pylint,
-        sqlfluff e dois checadores próprios: sem comentários, até 300 linhas por arquivo e 100 colunas.</p>
+        sqlfluff e dois checadores próprios: sem comentários, até 300 linhas por arquivo e 100 colunas. A regra
+        sem comentários existe porque as explicações ficam nos READMEs, e o código se explica pelos nomes.</p>
       </section>
 
       <section id="resultados">
