@@ -6,7 +6,7 @@
   <title>O mesmo pipeline ELT em GCP, AWS e Azure · Pedro Coronel</title>
   <meta name="description" content="Um projeto dbt e Terraform rodando em DuckDB, BigQuery, Athena e Azure SQL, com os mesmos testes, os mesmos totais e as medições de cada cloud.">
   <meta property="og:title" content="O mesmo pipeline ELT em GCP, AWS e Azure">
-  <meta property="og:description" content="Terraform, dbt, 13 testes e benchmark em quatro motores SQL. Pedro Coronel.">
+  <meta property="og:description" content="Terraform, dbt e 13 testes em quatro motores SQL, com as medições de cada cloud. Pedro Coronel.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://wrkcoronel.github.io/tsv-to-bi-multicloud/">
   <meta property="og:image" content="https://wrkcoronel.github.io/tsv-to-bi-multicloud/compartilhar.png">
@@ -490,7 +490,7 @@ row_number() over (
         <p>O mesmo projeto dbt rodou em quatro motores com três macros de dialeto e chegou aos mesmos totais.
         O SQL quase não mudou; o custo de trocar de cloud está na ingestão. Para um arquivo que sai do
         computador, sem servidor e com dados no Brasil, o GCP foi a opção com menos peças: recebe o arquivo
-        direto, tratou o volume maior mais rápido e roda em São Paulo.</p>
+        direto do computador e roda em São Paulo.</p>
       </section>
 
       <section class="notas" aria-label="Notas">

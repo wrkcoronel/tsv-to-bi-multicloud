@@ -38,7 +38,7 @@ TSV -> raw (acumula todos os envios) -> stg_vendas -> fct_vendas (versão mais r
 
 - **As três chegam aos mesmos totais**, com cerca de 200 mil e 3,4 milhões de linhas.
 - **Para este caso, o GCP foi a opção mais adequada entre as configurações testadas:** recebe o
-  arquivo direto do computador, tratou o volume maior mais rápido e roda em São Paulo.
+  arquivo direto do computador e roda em São Paulo.
 - **AWS:** atende, mas o Athena exige o S3, e a conta usada só permitia Ohio.
 - **Azure:** exigiu um carregador próprio, e o banco pequeno e gratuito ficou lento no volume maior.
   Isso não vale para outros serviços ou tamanhos da Azure.
