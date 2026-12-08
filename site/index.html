@@ -6,7 +6,7 @@
   <title>O mesmo pipeline ELT em GCP, AWS e Azure · Pedro Coronel</title>
   <meta name="description" content="Um projeto dbt e Terraform rodando em DuckDB, BigQuery, Athena e Azure SQL, com os mesmos testes, os mesmos totais e as medições de cada cloud.">
   <meta property="og:title" content="O mesmo pipeline ELT em GCP, AWS e Azure">
-  <meta property="og:description" content="Terraform, dbt, 13 testes e benchmark em quatro motores SQL. Pedro Coronel.">
+  <meta property="og:description" content="Terraform, dbt e 13 testes em quatro motores SQL, com as medições de cada cloud. Pedro Coronel.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://wrkcoronel.github.io/tsv-to-bi-multicloud/">
   <meta property="og:image" content="https://wrkcoronel.github.io/tsv-to-bi-multicloud/compartilhar.png">
@@ -81,9 +81,10 @@
         venda. A versão é definida pelo horário da carga no destino. A infraestrutura das três clouds é
         criada com Terraform. Os quatro motores chegam aos mesmos totais, ao centavo, com 200 mil e
         3,4 milhões de linhas. O SQL dos models exigiu apenas três macros de dialeto; a diferença real ficou
-        na ingestão. Com 671 MiB, o <code>dbt build</code> levou 16,7 s no BigQuery, 38,7 s no Athena e
-        274,5 s no Azure SQL serverless de 2 vCores, o que reflete categorias de serviço diferentes. Para o
-        caso estudado, o GCP exigiu menos peças.</p>
+        na ingestão. Numa versão anterior do pipeline, ainda sem quarentena e sem carga incremental, o
+        <code>dbt build</code> de 671 MiB levou 16,7 s no BigQuery, 38,7 s no Athena e 274,5 s no Azure SQL
+        serverless de 2 vCores, o que reflete categorias de serviço diferentes. Para o caso estudado, o GCP
+        exigiu menos peças.</p>
         <p class="palavras-chave"><strong>Palavras-chave:</strong> engenharia de dados, ELT, dbt, Terraform,
         multicloud, qualidade de dados, carga incremental</p>
       </section>
@@ -94,8 +95,9 @@
         Os registros mudam depois do envio: uma venda <code>Pendente</code> volta como <code>Concluído</code>
         no envio seguinte. Não há servidor próprio para rodar nada. A pergunta deste trabalho é qual cloud
         resolve esse cenário com menos peças, e quanto do pipeline muda ao trocar de cloud.</p>
-        <p>Em cada cloud foi usado o caminho mais simples, com custo zero ou quase zero, que recebe o arquivo
-        e roda o dbt. Por isso os serviços são de categorias diferentes: o BigQuery é um warehouse colunar,
+        <p>Em cada cloud foi usado o caminho mais simples, com custo zero ou quase zero (Tabela
+        <a href="#tabela-7">7</a>), que recebe o arquivo e roda o dbt. Por isso os serviços são de categorias
+        diferentes: o BigQuery é um warehouse colunar,
         o Athena consulta arquivos no S3 e o Azure SQL é um banco relacional transacional. O objetivo não é
         comparar os motores entre si. O código, os testes e todas as medições estão no repositório do
         projeto (<a href="#ref-1">Coronel, 2026</a>).</p>
@@ -118,24 +120,30 @@
         quantidades conhecidas (Tabela <a href="#tabela-1">1</a>), o que permite testar o resultado com números exatos.</p>
 
         <figure class="tabela" id="tabela-1">
-          <figcaption><span class="rotulo">Tabela 1:</span> Composição dos dois envios.</figcaption>
+          <figcaption><span class="rotulo">Tabela 1:</span> Composição dos dois envios e destino de cada grupo de linhas.</figcaption>
           <div class="rolagem">
             <table>
               <thead>
-                <tr><th>Envio</th><th>Conteúdo</th><th class="direita">Linhas</th></tr>
+                <tr><th>Envio</th><th>Conteúdo</th><th class="direita">Linhas</th><th>Destino</th></tr>
               </thead>
               <tbody>
-                <tr><td>Inicial (seed 42)</td><td>vendas únicas</td><td class="direita">198.000</td></tr>
-                <tr><td></td><td>duplicatas idênticas, em posições aleatórias</td><td class="direita">2.000</td></tr>
-                <tr><td></td><td><code>valor_unitario</code> vazio ou <code>NULL</code></td><td class="direita">3.960</td></tr>
-                <tr><td></td><td>dois espaços extras em um campo de texto</td><td class="direita">1.980</td></tr>
-                <tr class="separador"><td>Segundo (seed 7)</td><td><code>Pendente</code> que volta como <code>Concluído</code></td><td class="direita">1.000</td></tr>
-                <tr><td></td><td>vendas novas</td><td class="direita">2.000</td></tr>
-                <tr><td></td><td>valores que não convertem (<code>abc</code>, <code>dois</code>)</td><td class="direita">5</td></tr>
+                <tr><td>Inicial (seed 42)</td><td>vendas únicas</td><td class="direita">198.000</td><td>fato</td></tr>
+                <tr><td></td><td>duplicatas idênticas, em posições aleatórias</td><td class="direita">2.000</td><td>descartadas na deduplicação</td></tr>
+                <tr class="total"><td></td><td>total do arquivo</td><td class="direita">200.000</td><td></td></tr>
+                <tr><td></td><td class="recuo">das quais, <code>valor_unitario</code> vazio ou <code>NULL</code></td><td class="direita">3.960</td><td>fato, com valor nulo</td></tr>
+                <tr><td></td><td class="recuo">das quais, dois espaços extras em um campo de texto</td><td class="direita">1.980</td><td>fato, sem os espaços</td></tr>
+                <tr class="separador"><td>Segundo (seed 7)</td><td><code>Pendente</code> que volta como <code>Concluído</code></td><td class="direita">1.000</td><td>fato, versão nova</td></tr>
+                <tr><td></td><td>vendas novas</td><td class="direita">2.000</td><td>fato</td></tr>
+                <tr><td></td><td>vendas novas com valores que não convertem (<code>abc</code>, <code>dois</code>)</td><td class="direita">5</td><td>quarentena</td></tr>
+                <tr class="total"><td></td><td>total do arquivo</td><td class="direita">3.005</td><td></td></tr>
               </tbody>
             </table>
           </div>
         </figure>
+
+        <p>Um valor vazio não é um erro de conversão. As 3.960 linhas com <code>valor_unitario</code> nulo ficam
+        na fato, com <code>valor_total</code> nulo. Só um valor preenchido que não converte vai para a
+        quarentena, por isso ela tem 5 linhas.</p>
 
         <p>Para o teste de volume, a opção <code>--escala 17</code> grava 17 blocos de 200 mil linhas,
         cerca de 3,4 milhões de linhas e 671 MiB.</p>
@@ -216,8 +224,11 @@
           (<code>carregado_em</code>, <code>arquivo_origem</code>, <code>enviado_em</code>),</span>
           <span class="numero-eq">(1)</span>
         </div>
-        <p>O critério principal é <code>carregado_em</code>, registrado por quem recebe o arquivo. O relógio de
-        quem envia (<code>enviado_em</code>) só desempata. A Listagem <a href="#listagem-1">1</a> mostra a
+        <p>O critério principal é <code>carregado_em</code>, registrado por quem recebe o arquivo. Os outros dois
+        só contam quando duas cargas têm o mesmo horário. O desempate por <code>arquivo_origem</code> compara
+        texto, então só faz sentido se o nome do arquivo tiver ordem, como uma data no início. No BigQuery essa
+        coluna é nula, e o desempate cai direto em <code>enviado_em</code>, o relógio de quem envia.
+        A Listagem <a href="#listagem-1">1</a> mostra a
         implementação, um model incremental do dbt (<a href="#ref-6">dbt Labs, 2026</a>).</p>
 
         <figure class="listagem" id="listagem-1">
@@ -256,19 +267,22 @@ row_number() over (
 
         <h3><span class="num">4.3</span>Macros de dialeto</h3>
         <p>Três macros com <code>adapter.dispatch</code> isolam as diferenças de SQL (Tabela <a href="#tabela-4">4</a>).
-        Nenhum model tem SQL específico de um motor. Na AWS e na Azure, nenhuma mudança nos models foi necessária.</p>
+        Nenhum model tem SQL específico de um motor. Elas nasceram em momentos diferentes. A
+        <code>tipo_decimal</code> foi criada ao portar o projeto para o BigQuery, e na versão medida era a única.
+        A AWS e a Azure não exigiram nenhuma macro nova. As outras duas entraram depois, junto com a quarentena e
+        com <code>carregado_em</code>, e já nasceram com as variantes de cada motor.</p>
 
         <figure class="tabela" id="tabela-4">
-          <figcaption><span class="rotulo">Tabela 4:</span> As três macros e onde cada uma muda.</figcaption>
+          <figcaption><span class="rotulo">Tabela 4:</span> As três macros, onde cada uma muda e quando entrou.</figcaption>
           <div class="rolagem">
             <table>
               <thead>
-                <tr><th>Macro</th><th>Padrão</th><th>Exceção</th></tr>
+                <tr><th>Macro</th><th>Padrão</th><th>Exceção</th><th>Criada com</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>conversao_segura</code></td><td><code>try_cast</code></td><td>BigQuery: <code>safe_cast</code></td></tr>
-                <tr><td><code>tipo_decimal</code></td><td><code>decimal(18, 2)</code></td><td>BigQuery: <code>numeric</code></td></tr>
-                <tr><td><code>colunas_ingestao</code></td><td>colunas da raw</td><td>Athena: <code>"$path"</code>; BigQuery: nulo</td></tr>
+                <tr><td><code>tipo_decimal</code></td><td><code>decimal(18, 2)</code></td><td>BigQuery: <code>numeric</code></td><td>porte para o BigQuery</td></tr>
+                <tr><td><code>conversao_segura</code></td><td><code>try_cast</code></td><td>BigQuery: <code>safe_cast</code></td><td>quarentena</td></tr>
+                <tr><td><code>colunas_ingestao</code></td><td>colunas da raw</td><td>Athena: <code>"$path"</code>; BigQuery: nulo</td><td><code>carregado_em</code></td></tr>
               </tbody>
             </table>
           </div>
@@ -312,15 +326,26 @@ row_number() over (
         <p>O CI no GitHub Actions roda, a cada PR, o lint, o gerador, o baseline, o <code>dbt build</code> com os
         dois envios e confere que a quarentena tem exatamente 5 linhas. Um segundo job roda
         <code>terraform fmt -check</code> e <code>validate</code> nas três clouds. O lint usa ruff, pylint,
-        sqlfluff e dois checadores próprios: sem comentários, até 300 linhas por arquivo e 100 colunas.</p>
+        sqlfluff e dois checadores próprios: sem comentários, até 300 linhas por arquivo e 100 colunas. A regra
+        sem comentários existe porque as explicações ficam nos READMEs, e o código se explica pelos nomes.</p>
       </section>
 
       <section id="resultados">
         <h2><span class="num">6</span>Resultados</h2>
 
+        <div class="aviso">
+          <p><strong>Versão medida.</strong> As medições de desempenho (Figura <a href="#figura-2">2</a> e
+          Tabela <a href="#tabela-7">7</a>) foram feitas em 03/12/2026 no GCP e em 04/12/2026 na AWS e na Azure,
+          numa versão anterior à descrita nas Seções <a href="#modelagem">4</a> e <a href="#qualidade">5</a>:
+          sem quarentena, sem fato incremental e sem <code>carregado_em</code>. O tempo do build atual não foi
+          medido e pode ser diferente.</p>
+        </div>
+
         <h3><span class="num">6.1</span>Correção</h3>
         <p>Os quatro motores chegam aos mesmos totais, ao centavo (Tabela <a href="#tabela-6">6</a>). Os valores
-        são os mesmos do baseline em Python na carga inicial.</p>
+        da carga inicial são os mesmos do baseline em Python e são conferidos a cada PR pelo CI, no DuckDB.
+        Com 3,4 milhões de linhas, os totais por status também foram iguais nos quatro motores, conferidos na
+        versão medida; esses valores não foram registrados, por isso não estão na tabela.</p>
 
         <figure class="tabela" id="tabela-6">
           <figcaption><span class="rotulo">Tabela 6:</span> Totais da fato, iguais em DuckDB, BigQuery, Athena e Azure SQL.</figcaption>
@@ -384,7 +409,8 @@ row_number() over (
         </figure>
 
         <figure class="tabela" id="tabela-7">
-          <figcaption><span class="rotulo">Tabela 7:</span> Medidas em cada cloud.</figcaption>
+          <figcaption><span class="rotulo">Tabela 7:</span> Medidas em cada cloud, na versão medida.
+          Tempos são medianas de 3 execuções, salvo as marcadas com <sup>3</sup>.</figcaption>
           <div class="rolagem">
             <table>
               <thead>
@@ -396,29 +422,40 @@ row_number() over (
                 <tr><td>Cobrança</td><td>dados lidos</td><td>dados lidos</td><td>computação</td></tr>
                 <tr><td>Região</td><td><code>southamerica-east1</code></td><td><code>us-east-2</code><sup><a href="#nota-1">1</a></sup></td><td><code>brazilsouth</code></td></tr>
                 <tr class="separador"><td>Envio e carga, 39 MiB</td><td>11,2 s</td><td>4,7 s<sup><a href="#nota-2">2</a></sup></td><td>15,4 s</td></tr>
-                <tr><td>Envio e carga, 671 MiB</td><td>39,5 s</td><td>22,4 s<sup><a href="#nota-2">2</a></sup></td><td>186,1 s</td></tr>
+                <tr><td>Envio e carga, 671 MiB</td><td>39,5 s</td><td>22,4 s<sup><a href="#nota-2">2</a></sup></td><td>186,1 s<sup><a href="#nota-3">3</a></sup></td></tr>
                 <tr><td><code>dbt build</code>, 39 MiB</td><td>16,4 s</td><td>32,4 s</td><td>36,1 s</td></tr>
                 <tr><td><code>dbt build</code>, 671 MiB</td><td>16,7 s</td><td>38,7 s</td><td>274,5 s</td></tr>
                 <tr><td>Dados lidos, 671 MiB</td><td>1.447 MiB</td><td>1.483 MiB</td><td>n/a</td></tr>
-                <tr><td><code>destroy</code> / <code>apply</code></td><td>2,7 / 9,3 s</td><td>12,3 / 15,5 s</td><td>52,0 / 199,1 s</td></tr>
+                <tr><td><code>destroy</code> / <code>apply</code></td><td>2,7 / 9,3 s<sup><a href="#nota-4">4</a></sup></td><td>12,3 / 15,5 s<sup><a href="#nota-3">3</a></sup></td><td>52,0 / 199,1 s<sup><a href="#nota-3">3</a></sup></td></tr>
                 <tr class="separador"><td>Entrada do arquivo</td><td><code>bq load</code></td><td>cópia para o S3</td><td>script próprio</td></tr>
-                <tr><td>Mudanças nos models</td><td>1 macro</td><td>nenhuma</td><td>nenhuma</td></tr>
+                <tr><td>Macros novas ao portar</td><td>1 (<code>tipo_decimal</code>)</td><td>nenhuma</td><td>nenhuma</td></tr>
+                <tr class="separador"><td>Cota gratuita</td><td>1 TiB lido e 10 GiB por mês</td><td>nenhuma; US$ 5 por TB lido</td><td>100 mil vCore-s e 32 GB por mês</td></tr>
+                <tr><td>Uso no build de 671 MiB</td><td>0,14% da cota</td><td>cerca de US$ 0,01</td><td>1.900 a 2.350 vCore-s, cerca de 2% da cota</td></tr>
               </tbody>
             </table>
           </div>
         </figure>
 
-        <p>Na Azure, as três execuções do <code>dbt build</code> no arquivo grande levaram 390, 265 e 275 s.
-        A primeira, mais lenta, é compatível com o banco serverless saindo da pausa. O aumento de 36,1 para
-        274,5 s é o esperado de um banco por linha com 2 vCores. Sem cloud, o mesmo projeto rodou em 4,55 s
+        <p>Na Azure, as três execuções do <code>dbt build</code> no arquivo grande levaram cerca de 390, 265 e
+        275 s, valores arredondados; a mediana sem arredondar é 274,5 s. A primeira, mais lenta, é compatível
+        com o banco serverless saindo da pausa. O aumento de 36,1 para 274,5 s é o esperado de um banco por
+        linha com 2 vCores.</p>
+        <p>As linhas de custo são estimativas pelas tabelas de preço (<a href="#ref-8">Google Cloud, 2026b</a>;
+        <a href="#ref-9">AWS, 2026</a>; <a href="#ref-10">Microsoft, 2026</a>) e não foram conferidas no
+        faturamento. No Athena não há cota gratuita, mas um build grande custa centavos. Na Azure, o build em si
+        usa entre 137 e 549 vCore-s (de 0,5 a 2 vCores durante 274,5 s). O banco serverless não pausa quando
+        o build termina: ele fica ativo por mais 60 minutos (<code>autoPauseDelay</code>) e cobra no mínimo
+        0,5 vCore nesse tempo, ou 1.800 vCore-s. O uso real é a soma dos dois.</p>
+        <p>Sem cloud, o mesmo projeto rodou em 4,55 s
         no DuckDB, e o baseline em Python, em 2,7 s, com 200 mil linhas (<a href="#ref-5">Coronel, 2026d</a>).</p>
       </section>
 
       <section id="discussao">
         <h2><span class="num">7</span>Discussão</h2>
         <p>Quatro problemas só apareceram ao rodar em cada cloud. Nenhum deles seria visto só no DuckDB.</p>
-        <p><strong>O incremental no BigQuery não ficou mais barato.</strong> Com 39 MiB, a fato foi cobrada
-        em 44 MiB no <code>--full-refresh</code> e em 53 MiB num build incremental sem dados novos. O filtro
+        <p><strong>O incremental no BigQuery não ficou mais barato.</strong> Esta medida é da versão atual, já com
+        a fato incremental, e não da versão medida na Seção <a href="#resultados">6</a>. Com 39 MiB, a fato foi
+        cobrada em 44 MiB no <code>--full-refresh</code> e em 53 MiB num build incremental sem dados novos. O filtro
         por <code>carregado_em</code> vem de outra consulta e não elimina partições, e o <code>merge</code> lê
         a tabela de destino.</p>
         <p><strong>Um arquivo gerava 10 horários de carga na Azure.</strong> O bulkcopy gravava vários valores
@@ -437,9 +474,15 @@ row_number() over (
         <h2><span class="num">8</span>Limitações</h2>
         <ul class="lista">
           <li>Os dados são sintéticos.</li>
-          <li>Cada medição foi feita em uma noite, de uma única máquina, e a rede não foi registrada do mesmo
-          modo nas três clouds.</li>
-          <li>As medições são anteriores à quarentena, ao modelo incremental e a <code>carregado_em</code>.</li>
+          <li>Cada cloud foi medida em uma noite, de uma única máquina: o GCP em 03/12 e a AWS e a Azure em
+          04/12. A rede não foi registrada do mesmo modo nas três clouds.</li>
+          <li>As medições são anteriores à quarentena, ao modelo incremental e a <code>carregado_em</code>
+          (Seção <a href="#resultados">6</a>).</li>
+          <li>No BigQuery, não foi conferido se o <code>DEFAULT CURRENT_TIMESTAMP()</code> gera um único horário
+          por <code>bq load</code>. A documentação diz só que a função é avaliada durante o processamento do job
+          (<a href="#ref-7">Google Cloud, 2026a</a>). Se gerar mais de um, uma carga vira várias, o mesmo
+          problema que apareceu na Azure (Seção <a href="#discussao">7</a>). Contar as linhas por
+          <code>carregado_em</code> depois de um <code>bq load</code> responde a pergunta.</li>
           <li>A Azure foi medida num banco pequeno de uso geral. Synapse serverless e Fabric, os equivalentes
           ao BigQuery e ao Athena, não foram testados.</li>
           <li>Custo em reais, orquestração, autenticação de usuários e painel de BI ficaram fora do escopo.</li>
@@ -451,12 +494,14 @@ row_number() over (
         <p>O mesmo projeto dbt rodou em quatro motores com três macros de dialeto e chegou aos mesmos totais.
         O SQL quase não mudou; o custo de trocar de cloud está na ingestão. Para um arquivo que sai do
         computador, sem servidor e com dados no Brasil, o GCP foi a opção com menos peças: recebe o arquivo
-        direto, tratou o volume maior mais rápido e roda em São Paulo.</p>
+        direto do computador e roda em São Paulo.</p>
       </section>
 
       <section class="notas" aria-label="Notas">
         <p id="nota-1"><sup>1</sup> A conta usada só permitia <code>us-east-2</code> (Ohio). O envio não é comparável com as outras clouds.</p>
         <p id="nota-2"><sup>2</sup> Só o envio. No Athena não há carga: a leitura do arquivo acontece dentro do <code>dbt build</code>.</p>
+        <p id="nota-3"><sup>3</sup> Uma execução só.</p>
+        <p id="nota-4"><sup>4</sup> O número de execuções não foi registrado.</p>
       </section>
 
       <section id="referencias" class="referencias">
@@ -468,6 +513,10 @@ row_number() over (
           <li id="ref-4">Coronel, P. (2026c). <i>Azure SQL</i>. <a href="https://github.com/wrkcoronel/tsv-to-bi-multicloud/blob/main/terraform/azure/README.md">terraform/azure/README.md</a>.</li>
           <li id="ref-5">Coronel, P. (2026d). <i>Teste de desempenho local</i>. <a href="https://github.com/wrkcoronel/tsv-to-bi-multicloud/blob/main/docs/desempenho-local.md">docs/desempenho-local.md</a>.</li>
           <li id="ref-6">dbt Labs (2026). <i>Incremental models</i>. <a href="https://docs.getdbt.com/docs/build/incremental-models">docs.getdbt.com/docs/build/incremental-models</a>.</li>
+          <li id="ref-7">Google Cloud (2026a). <i>Specify default column values</i>. <a href="https://docs.cloud.google.com/bigquery/docs/default-values">docs.cloud.google.com/bigquery/docs/default-values</a>.</li>
+          <li id="ref-8">Google Cloud (2026b). <i>BigQuery pricing</i>. <a href="https://cloud.google.com/bigquery/pricing">cloud.google.com/bigquery/pricing</a>.</li>
+          <li id="ref-9">AWS (2026). <i>Amazon Athena pricing</i>. <a href="https://aws.amazon.com/athena/pricing/">aws.amazon.com/athena/pricing</a>.</li>
+          <li id="ref-10">Microsoft (2026). <i>Try Azure SQL Database for free</i>. <a href="https://learn.microsoft.com/en-us/azure/azure-sql/database/free-offer">learn.microsoft.com/azure/azure-sql/database/free-offer</a>.</li>
         </ul>
       </section>
 
