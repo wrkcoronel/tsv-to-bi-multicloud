@@ -120,24 +120,30 @@
         quantidades conhecidas (Tabela <a href="#tabela-1">1</a>), o que permite testar o resultado com números exatos.</p>
 
         <figure class="tabela" id="tabela-1">
-          <figcaption><span class="rotulo">Tabela 1:</span> Composição dos dois envios.</figcaption>
+          <figcaption><span class="rotulo">Tabela 1:</span> Composição dos dois envios e destino de cada grupo de linhas.</figcaption>
           <div class="rolagem">
             <table>
               <thead>
-                <tr><th>Envio</th><th>Conteúdo</th><th class="direita">Linhas</th></tr>
+                <tr><th>Envio</th><th>Conteúdo</th><th class="direita">Linhas</th><th>Destino</th></tr>
               </thead>
               <tbody>
-                <tr><td>Inicial (seed 42)</td><td>vendas únicas</td><td class="direita">198.000</td></tr>
-                <tr><td></td><td>duplicatas idênticas, em posições aleatórias</td><td class="direita">2.000</td></tr>
-                <tr><td></td><td><code>valor_unitario</code> vazio ou <code>NULL</code></td><td class="direita">3.960</td></tr>
-                <tr><td></td><td>dois espaços extras em um campo de texto</td><td class="direita">1.980</td></tr>
-                <tr class="separador"><td>Segundo (seed 7)</td><td><code>Pendente</code> que volta como <code>Concluído</code></td><td class="direita">1.000</td></tr>
-                <tr><td></td><td>vendas novas</td><td class="direita">2.000</td></tr>
-                <tr><td></td><td>valores que não convertem (<code>abc</code>, <code>dois</code>)</td><td class="direita">5</td></tr>
+                <tr><td>Inicial (seed 42)</td><td>vendas únicas</td><td class="direita">198.000</td><td>fato</td></tr>
+                <tr><td></td><td>duplicatas idênticas, em posições aleatórias</td><td class="direita">2.000</td><td>descartadas na deduplicação</td></tr>
+                <tr class="total"><td></td><td>total do arquivo</td><td class="direita">200.000</td><td></td></tr>
+                <tr><td></td><td class="recuo">das quais, <code>valor_unitario</code> vazio ou <code>NULL</code></td><td class="direita">3.960</td><td>fato, com valor nulo</td></tr>
+                <tr><td></td><td class="recuo">das quais, dois espaços extras em um campo de texto</td><td class="direita">1.980</td><td>fato, sem os espaços</td></tr>
+                <tr class="separador"><td>Segundo (seed 7)</td><td><code>Pendente</code> que volta como <code>Concluído</code></td><td class="direita">1.000</td><td>fato, versão nova</td></tr>
+                <tr><td></td><td>vendas novas</td><td class="direita">2.000</td><td>fato</td></tr>
+                <tr><td></td><td>vendas novas com valores que não convertem (<code>abc</code>, <code>dois</code>)</td><td class="direita">5</td><td>quarentena</td></tr>
+                <tr class="total"><td></td><td>total do arquivo</td><td class="direita">3.005</td><td></td></tr>
               </tbody>
             </table>
           </div>
         </figure>
+
+        <p>Um valor vazio não é um erro de conversão. As 3.960 linhas com <code>valor_unitario</code> nulo ficam
+        na fato, com <code>valor_total</code> nulo. Só um valor preenchido que não converte vai para a
+        quarentena, por isso ela tem 5 linhas.</p>
 
         <p>Para o teste de volume, a opção <code>--escala 17</code> grava 17 blocos de 200 mil linhas,
         cerca de 3,4 milhões de linhas e 671 MiB.</p>
@@ -258,19 +264,22 @@ row_number() over (
 
         <h3><span class="num">4.3</span>Macros de dialeto</h3>
         <p>Três macros com <code>adapter.dispatch</code> isolam as diferenças de SQL (Tabela <a href="#tabela-4">4</a>).
-        Nenhum model tem SQL específico de um motor. Na AWS e na Azure, nenhuma mudança nos models foi necessária.</p>
+        Nenhum model tem SQL específico de um motor. Elas nasceram em momentos diferentes. A
+        <code>tipo_decimal</code> foi criada ao portar o projeto para o BigQuery, e na versão medida era a única.
+        A AWS e a Azure não exigiram nenhuma macro nova. As outras duas entraram depois, junto com a quarentena e
+        com <code>carregado_em</code>, e já nasceram com as variantes de cada motor.</p>
 
         <figure class="tabela" id="tabela-4">
-          <figcaption><span class="rotulo">Tabela 4:</span> As três macros e onde cada uma muda.</figcaption>
+          <figcaption><span class="rotulo">Tabela 4:</span> As três macros, onde cada uma muda e quando entrou.</figcaption>
           <div class="rolagem">
             <table>
               <thead>
-                <tr><th>Macro</th><th>Padrão</th><th>Exceção</th></tr>
+                <tr><th>Macro</th><th>Padrão</th><th>Exceção</th><th>Criada com</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>conversao_segura</code></td><td><code>try_cast</code></td><td>BigQuery: <code>safe_cast</code></td></tr>
-                <tr><td><code>tipo_decimal</code></td><td><code>decimal(18, 2)</code></td><td>BigQuery: <code>numeric</code></td></tr>
-                <tr><td><code>colunas_ingestao</code></td><td>colunas da raw</td><td>Athena: <code>"$path"</code>; BigQuery: nulo</td></tr>
+                <tr><td><code>tipo_decimal</code></td><td><code>decimal(18, 2)</code></td><td>BigQuery: <code>numeric</code></td><td>porte para o BigQuery</td></tr>
+                <tr><td><code>conversao_segura</code></td><td><code>try_cast</code></td><td>BigQuery: <code>safe_cast</code></td><td>quarentena</td></tr>
+                <tr><td><code>colunas_ingestao</code></td><td>colunas da raw</td><td>Athena: <code>"$path"</code>; BigQuery: nulo</td><td><code>carregado_em</code></td></tr>
               </tbody>
             </table>
           </div>
